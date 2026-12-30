@@ -585,7 +585,7 @@ private fun HomeAssistantHistoryGraph(
                     .align(Alignment.TopEnd)
                     .padding(top = 8.dp, end = 8.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xF20B1723))
+                    .background(Color(0xAA07111B))
                     .border(1.dp, Color(0xFF49667C), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 7.dp),
             ) {
