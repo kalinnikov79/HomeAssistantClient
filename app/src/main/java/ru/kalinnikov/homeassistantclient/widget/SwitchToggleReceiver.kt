@@ -1,10 +1,10 @@
 package ru.kalinnikov.homeassistantclient.widget
 
 import android.appwidget.AppWidgetManager
-import android.media.AudioAttributes
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -89,11 +89,12 @@ class SwitchToggleReceiver : BroadcastReceiver() {
      */
     private fun vibrate(context: Context) {
         val effect = VibrationEffect.createOneShot(VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE)
-        val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        } ?: return
+        }
+        if (vibrator == null) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             vibrator.vibrate(
@@ -108,6 +109,12 @@ class SwitchToggleReceiver : BroadcastReceiver() {
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
                     .build(),
             )
+        }
+    }
+
+    private fun showToast(context: Context, text: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
 
