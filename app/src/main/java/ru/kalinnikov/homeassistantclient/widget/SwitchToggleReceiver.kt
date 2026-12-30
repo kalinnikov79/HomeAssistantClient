@@ -4,8 +4,12 @@ import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +26,9 @@ import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HttpUrlConnec
  * Состояние виджета обновляется через [AFTER_TAP_DELAY_MS] после нажатия, а не сразу:
  * за это время устройство успевает переключиться.
  *
+ * После отправки команды клавиша блокируется на [TapLock.LOCK_MS]. Повторное нажатие
+ * в это время не отправляет команду, а коротко вибрирует.
+ *
  * Работа идёт в фоне через goAsync(), чтобы не блокировать поток broadcast.
  */
 class SwitchToggleReceiver : BroadcastReceiver() {
@@ -30,31 +37,54 @@ class SwitchToggleReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_TOGGLE) return
         val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val keyIndex = intent.getIntExtra(EXTRA_KEY_INDEX, -1)
+
+        // Проверка и занятие блокировки — до goAsync, чтобы второе нажатие сразу видело первое.
+        if (!TapLock.tryAcquire(widgetId, keyIndex)) {
+            vibrate(context)
+            return
+        }
+
         val appContext = context.applicationContext
         val pending = goAsync()
 
         scope.launch {
+            var sent = false
             try {
-                toggle(appContext, widgetId, keyIndex)
+                sent = sendToggle(appContext, widgetId, keyIndex)
+                if (sent) {
+                    SwitchWorkScheduler.refreshWidgetAfter(appContext, widgetId, AFTER_TAP_DELAY_MS)
+                }
             } catch (e: ConnectionException) {
                 showToast(appContext, e.message ?: "Не удалось переключить выключатель.")
             } catch (e: Exception) {
                 showToast(appContext, "Нет связи с Home Assistant.")
             } finally {
+                // Если команда не ушла, блокировку снимаем: пользователь может повторить сразу.
+                if (!sent) TapLock.release(widgetId, keyIndex)
                 pending.finish()
             }
         }
     }
 
-    private fun toggle(context: Context, widgetId: Int, keyIndex: Int) {
-        val config = WidgetConfigStore(context).load(widgetId) ?: return
-        val key = config.keys.getOrNull(keyIndex) ?: return
+    /** Отправляет команду переключения. Возвращает false, если команда не отправлялась (нет настроек). */
+    private fun sendToggle(context: Context, widgetId: Int, keyIndex: Int): Boolean {
+        val config = WidgetConfigStore(context).load(widgetId) ?: return false
+        val key = config.keys.getOrNull(keyIndex) ?: return false
 
         val resolved = ConnectionAccess(ConnectionSettingsRepository(context)).resolve()
         HomeAssistantApiClient(HttpUrlConnectionTransport())
             .toggle(resolved.url, resolved.accessToken, resolved.tls, key.entityId)
+        return true
+    }
 
-        SwitchWorkScheduler.refreshWidgetAfter(context, widgetId, AFTER_TAP_DELAY_MS)
+    /** Короткая вибрация: сигнал, что клавиша ещё заблокирована. */
+    private fun vibrate(context: Context) {
+        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        vibrator?.vibrate(VibrationEffect.createOneShot(VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     private fun showToast(context: Context, text: String) {
@@ -70,6 +100,9 @@ class SwitchToggleReceiver : BroadcastReceiver() {
 
         /** Задержка перед запросом состояния после тапа. */
         const val AFTER_TAP_DELAY_MS = 3_000L
+
+        /** Длительность вибрации при нажатии во время блокировки. */
+        const val VIBRATE_MS = 80L
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
