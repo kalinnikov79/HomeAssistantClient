@@ -1,12 +1,14 @@
 package ru.kalinnikov.homeassistantclient.widget
 
 import android.appwidget.AppWidgetManager
+import android.media.AudioAttributes
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -77,19 +79,35 @@ class SwitchToggleReceiver : BroadcastReceiver() {
         return true
     }
 
-    /** Короткая вибрация: сигнал, что клавиша ещё заблокирована. */
+    /**
+     * Короткая вибрация: сигнал, что клавиша ещё заблокирована.
+     *
+     * Нажатие приходит в broadcast, когда приложение в фоне. Android 13+ проигрывает вибрацию
+     * из фонового процесса, только если у неё назначение «уведомление», «будильник»,
+     * «рингтон» или «звонок». Без назначения вибрация молча отбрасывается, поэтому указываем
+     * «уведомление». Оно подчиняется настройке вибрации уведомлений и беззвучному режиму.
+     */
     private fun vibrate(context: Context) {
-        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val effect = VibrationEffect.createOneShot(VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE)
+        val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-        vibrator?.vibrate(VibrationEffect.createOneShot(VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
+        } ?: return
 
-    private fun showToast(context: Context, text: String) {
-        Handler(Looper.getMainLooper()).post {
-            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(
+                effect,
+                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(
+                effect,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .build(),
+            )
         }
     }
 
