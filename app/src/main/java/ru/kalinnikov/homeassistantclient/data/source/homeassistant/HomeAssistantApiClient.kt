@@ -1,10 +1,30 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
-/** Состояние сущности Home Assistant: то, что нужно виджетам и списку выбора. */
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.time.Instant
+
+/**
+ * Состояние сущности Home Assistant: то, что нужно виджетам и списку выбора.
+ * [unit] и [deviceClass] берутся из атрибутов; нужны виджету датчиков для группировки.
+ */
 data class EntityState(
     val entityId: String,
     val state: String,
     val friendlyName: String?,
+    val unit: String? = null,
+    val deviceClass: String? = null,
+) {
+    /** Имя для показа: понятное название или entity_id, если названия нет. */
+    val title: String get() = friendlyName?.takeIf { it.isNotBlank() } ?: entityId
+}
+
+/** Одна запись истории сущности: состояние и время изменения (ISO-8601). */
+data class HomeAssistantHistoryState(
+    val entityId: String? = null,
+    val state: String,
+    val lastChanged: String? = null,
+    val lastUpdated: String? = null,
 )
 
 /** Проверка формата entity_id вида `switch.kitchen`, чтобы в путь запроса не попадала произвольная строка. */
@@ -42,6 +62,25 @@ class HomeAssistantApiClient(private val transport: HttpTransport) {
         val response = transport.execute(get(url.endpoint("/api/states"), accessToken), tls)
         response.requireSuccess()
         return parseEntityStates(response.body)
+    }
+
+    /**
+     * `GET /api/history/period/{start}` — история одной сущности за промежуток [start]..[end].
+     * Записи без entity_id (minimal_response) относятся к запрошенной сущности.
+     */
+    fun loadHistory(
+        url: HomeAssistantUrl,
+        accessToken: String,
+        tls: TlsConfig,
+        entityId: String,
+        start: Instant,
+        end: Instant,
+    ): List<HomeAssistantHistoryState> {
+        require(EntityIds.isValid(entityId)) { "Некорректный идентификатор сущности." }
+        require(start < end) { "Начало периода должно быть раньше конца." }
+        val response = transport.execute(get(url.endpoint(historyPath(entityId, start, end)), accessToken), tls)
+        response.requireSuccess()
+        return parseHistory(response.body).filter { it.entityId == null || it.entityId == entityId }
     }
 
     /** `GET /api/states/{entity_id}` — состояние одной сущности. */
@@ -105,6 +144,40 @@ internal fun parseEntityStates(body: String): List<EntityState> {
 internal fun parseEntityState(item: Map<String, Any?>): EntityState? {
     val entityId = item["entity_id"] as? String ?: return null
     val state = item["state"] as? String ?: return null
-    val friendlyName = asObject(item["attributes"])?.get("friendly_name") as? String
-    return EntityState(entityId, state, friendlyName)
+    val attributes = asObject(item["attributes"])
+    val friendlyName = attributes?.get("friendly_name") as? String
+    val unit = attributes?.get("unit_of_measurement") as? String
+    val deviceClass = attributes?.get("device_class") as? String
+    return EntityState(entityId, state, friendlyName, unit, deviceClass)
+}
+
+/**
+ * Разбирает ответ `/api/history/period`: массив массивов записей, по одному массиву на сущность.
+ * Записи без состояния пропускаются.
+ */
+internal fun parseHistory(body: String): List<HomeAssistantHistoryState> {
+    val groups = HaJson.parse(body) as? List<*>
+        ?: throw ConnectionException(FailureKind.UNEXPECTED, "Неожиданный ответ истории Home Assistant.")
+    return groups.flatMap { group ->
+        (group as? List<*>)?.mapNotNull { item -> asObject(item)?.let(::parseHistoryState) } ?: emptyList()
+    }
+}
+
+private fun parseHistoryState(item: Map<String, Any?>): HomeAssistantHistoryState? {
+    val state = item["state"] as? String ?: return null
+    return HomeAssistantHistoryState(
+        entityId = item["entity_id"] as? String,
+        state = state,
+        lastChanged = item["last_changed"] as? String,
+        lastUpdated = item["last_updated"] as? String,
+    )
+}
+
+/** Путь истории с параметрами; значения в query кодируются, чтобы символы времени не ломали URL. */
+private fun historyPath(entityId: String, start: Instant, end: Instant): String {
+    val encodedStart = URLEncoder.encode(start.toString(), StandardCharsets.UTF_8.name())
+    val encodedEntity = URLEncoder.encode(entityId, StandardCharsets.UTF_8.name())
+    val encodedEnd = URLEncoder.encode(end.toString(), StandardCharsets.UTF_8.name())
+    return "/api/history/period/$encodedStart" +
+        "?filter_entity_id=$encodedEntity&end_time=$encodedEnd&minimal_response&no_attributes"
 }
