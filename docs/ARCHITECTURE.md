@@ -32,6 +32,14 @@ app/src/main/java/ru/kalinnikov/homeassistantclient/
     ConnectionTester.kt                #   AuthMode, запрос и результат проверки, оркестрация
     ConnectionFailure.kt               #   FailureKind, ConnectionException, разбор HTTP-статусов
     HaJson.kt                          #   разбор JSON через Moshi, экранирование строк
+  widget/                              # виджеты-выключатели (см. docs/WIDGET.md)
+    WidgetLogic.kt                     #   чистая логика: интервалы, домены, число клавиш
+    WidgetConfigStore.kt               #   настройки виджетов и кеш состояний (SharedPreferences)
+    SwitchWidgetRenderer.kt            #   RemoteViews и обработчики нажатий
+    SwitchWidgetProviders.kt           #   базовый провайдер и четыре варианта (1/2 клавиши, 1x1/2x1)
+    SwitchToggleReceiver.kt            #   нажатие: homeassistant.toggle и обновление
+    SwitchStateWorker.kt               #   фоновая проверка (WorkManager, шаг 15 минут)
+    SwitchWidgetConfigActivity.kt      #   окно настройки при добавлении виджета
 app/src/test/java/...                  # JVM unit-тесты
 docs/                                  # документация
 ```

@@ -39,6 +39,21 @@
   - Неверные данные: для токена получена ошибка 401 (ожидаемо). Для логина и пароля получено сообщение «Неверный логин или пароль» (ожидаемо: HTTP 200 с `invalid_auth`).
   - Самоподписанный сертификат и режим «игнорировать ошибки» не проверялись (сценарий был с доверенным сертификатом).
 
+### Виджеты-выключатели (коммит: «feat: виджеты-выключатели 1/2 клавиши, 1x1 и 2x1»)
+- Задача пользователя: виджет-выключатель, 1 и 2 клавиши, размеры 1x1 и 2x1. Тап отправляет вкл/выкл. Под выключателем подпись. Окно настройки при добавлении: сущность (только switch и input_boolean), подпись, интервал проверки в минутах.
+- Решения, согласованные с пользователем: все четыре варианта доступны в 1x1 и 2x1; интервал не меньше 15 минут (ограничение WorkManager).
+- Сделано:
+  - `data/source/homeassistant/HomeAssistantApiClient.kt`: `listStates`, `getState`, `toggle` (сервис `homeassistant.toggle`), `EntityIds` для проверки entity_id.
+  - `data/settings/ConnectionAccess.kt`: токен для фоновых задач (токен или refresh по логину).
+  - `widget/`: `WidgetLogic` (чистая логика), `WidgetConfigStore`, `SwitchWidgetRenderer`, `SwitchWidgetProviders` (4 варианта), `SwitchToggleReceiver` (нажатие в фоне через goAsync), `SwitchStateWorker` (WorkManager, шаг 15 минут, интервал каждого виджета учитывается отдельно), `SwitchWidgetConfigActivity` (Compose-окно настройки).
+  - Ресурсы: `switch_on`/`switch_off` (векторы), `widget_background`, макеты `widget_switch_one`/`widget_switch_two`, четыре `appwidget-provider` XML, строки.
+  - Манифест: 4 ресsiver-провайдера, `SwitchToggleReceiver` (не экспортируется), окно настройки с `APPWIDGET_CONFIGURE`.
+  - Зависимость `androidx.work:work-runtime-ktx:2.9.1`.
+  - Тесты: `WidgetLogicTest`, `EntityStatesTest`.
+  - `docs/WIDGET.md` — описание для коллеги.
+- **Проверка:** сборка и тесты в песочнице не запускались. Не проверено на устройстве: отрисовка, нажатие, фоновое обновление, окно настройки.
+- **Открытые вопросы:** интервал ниже 15 минут невозможен через WorkManager; AlarmManager даст точность ценой батареи, по решению пользователя.
+
 ### Имена APK (коммит: «build: имена APK HAClient.apk и HAClient-Debug.apk»)
 - Задача пользователя: файл на выходе называется `HAClient.apk`, debug-вариант — `HAClient-Debug.apk`.
 - Сделано: в `app/build.gradle.kts` после `assembleDebug`/`assembleRelease` файл переименовывается: debug → `HAClient-Debug.apk`, release → `HAClient.apk`.

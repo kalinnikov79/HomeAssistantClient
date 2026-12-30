@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Две клавиши, ячейка 2x1. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="ru.kalinnikov.homeassistantclient.widget.SwitchWidgetConfigActivity"
+    android:description="@string/widget_desc_two_key"
+    android:initialLayout="@layout/widget_switch_two"
+    android:minWidth="118dp"
+    android:minHeight="44dp"
+    android:resizeMode="none"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

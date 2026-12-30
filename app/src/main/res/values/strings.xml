@@ -9,4 +9,15 @@
 
     <!-- Экран настроек подключения -->
     <string name="settings_title">Настройки подключения</string>
+
+    <!-- Виджеты-выключатели -->
+    <string name="widget_one_key_1x1_label">Выключатель 1 клавиша 1x1</string>
+    <string name="widget_one_key_2x1_label">Выключатель 1 клавиша 2x1</string>
+    <string name="widget_two_key_1x1_label">Выключатель 2 клавиши 1x1</string>
+    <string name="widget_two_key_2x1_label">Выключатель 2 клавиши 2x1</string>
+    <string name="widget_desc_one_key">Выключатель с одной клавишей: включение и выключение в один тап.</string>
+    <string name="widget_desc_two_key">Выключатель с двумя клавишами: два независимых переключателя.</string>
+    <string name="widget_not_configured">Настройте виджет</string>
+    <string name="widget_switch_description">Выключатель</string>
+    <string name="widget_config_title">Настройка выключателя</string>
 </resources>

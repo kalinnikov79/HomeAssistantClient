@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Одна клавиша, ячейка 2x1. 2 ячейки по ширине ≈ 118dp (74*2-30 = 118). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="ru.kalinnikov.homeassistantclient.widget.SwitchWidgetConfigActivity"
+    android:description="@string/widget_desc_one_key"
+    android:initialLayout="@layout/widget_switch_one"
+    android:minWidth="118dp"
+    android:minHeight="44dp"
+    android:resizeMode="none"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

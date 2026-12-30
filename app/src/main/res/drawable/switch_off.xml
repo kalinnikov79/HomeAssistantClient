@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Выключатель в выключенном положении: нижняя клавиша выступает светлой, верхняя утоплена и тёмная. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="64dp"
+    android:viewportWidth="32"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#37474F"
+        android:pathData="M0,0 H32 V64 H0 Z" />
+    <path
+        android:fillColor="#263238"
+        android:pathData="M4,4 H28 V30 H4 Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M4,34 H28 V60 H4 Z" />
+</vector>
