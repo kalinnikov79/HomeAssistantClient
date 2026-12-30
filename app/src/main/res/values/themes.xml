@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Базовая тема окна. Внутри экранов используется Compose Material 3
+      (см. ui/theme/Theme.kt), поэтому здесь достаточно темы платформы без ActionBar.
+    -->
+    <style name="Theme.HomeAssistantClient" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

@@ -1,0 +1,11 @@
+# Copy this file to local.properties in the project root and set your Android SDK path.
+# local.properties is local to each machine and is ignored by Git.
+#
+# Windows example:
+# sdk.dir=C:/Users/YOUR_USER_NAME/AppData/Local/Android/Sdk
+#
+# macOS example:
+# sdk.dir=/Users/YOUR_USER_NAME/Library/Android/sdk
+#
+# Linux example:
+# sdk.dir=/home/YOUR_USER_NAME/Android/Sdk

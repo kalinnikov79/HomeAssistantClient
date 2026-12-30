@@ -16,6 +16,18 @@
 ### Окружение
 - В песочнице нет JDK, Gradle и Android SDK; сеть ограничена GitHub, npm, PyPI. **Сборка и unit-тесты в этой сессии не запускались**, поэтому их результат в журнале не утверждается, пока не будет выполнен локально.
 
+### Каркас приложения (коммит: «feat: пустой каркас приложения с кнопкой настроек»)
+- Gradle Kotlin DSL: `settings.gradle.kts` (`rootProject.name = HomeAssistantClient`, модуль `:app`), корневой `build.gradle.kts`, `app/build.gradle.kts`.
+- Версии зависимостей — в `gradle/libs.versions.toml`: AGP 8.7.3, Kotlin 2.0.21 (+ plugin Compose), Compose BOM 2024.12.01, Moshi 1.15.1, coroutines 1.9.0. Взято из референса; лишние зависимости (Retrofit, Espresso, Lifecycle) не перенесены.
+- Gradle Wrapper 8.9 скопирован из `ha-sensor-widget` (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`).
+- `namespace` и `applicationId` = `ru.kalinnikov.homeassistantclient`, `minSdk 28`, `targetSdk/compileSdk 35`, Java 17.
+- Манифест: `INTERNET`, `allowBackup=false`, `usesCleartextTraffic=true` (нужно для http://), `MainActivity` (launcher), `SettingsActivity` (не экспортируется).
+- `MainActivity` — заглушка с текстом и кнопкой «Настройки подключения», открывает `SettingsActivity`.
+- `SettingsActivity` — временная заглушка; форма будет на следующем шаге.
+- Тема Material 3 (`ui/theme/Theme.kt`): динамические цвета на Android 12+.
+- `.gitignore` (в т.ч. `local.properties`), `gradle.properties`, `local.properties.example`.
+- **Проверка:** сборка не запускалась (нет JDK/Android SDK в песочнице; `services.gradle.org` недоступен). Нужно выполнить `./gradlew :app:assembleDebug` локально.
+
 ### Документация (коммит: «docs: README, архитектура, журнал и описание референса»)
 - `README.md` — цель, статус, быстрый старт, список документов, раздел безопасности.
 - `docs/ARCHITECTURE.md` — слои (`ui`, `data/settings`, `data/source/homeassistant`), принципы, ключевые решения, точки расширения.
@@ -29,8 +41,7 @@
 - Секреты — в зашифрованном хранилище (Android Keystore + AES/GCM), в Git не попадают.
 
 ### Дальше по плану
-1. Gradle-каркас (wrapper, `settings`, `app`, манифест, `.gitignore`, `local.properties.example`).
-2. Пустой `MainActivity` с кнопкой «Настройки подключения».
-3. Модели и валидация URL, TLS-конфигурация, авторизация, `ConnectionTester` — с unit-тестами.
-4. Экран настроек (Compose) с кнопкой «Проверить подключение».
-5. Обновить этот журнал и README-статус после каждого шага.
+1. ~~Gradle-каркас~~ и ~~пустой `MainActivity`~~ — сделано.
+2. Модели и валидация URL, TLS-конфигурация, авторизация, `ConnectionTester` — с unit-тестами.
+3. Экран настроек (Compose) с кнопкой «Проверить подключение».
+4. Обновить этот журнал и README-статус после каждого шага.

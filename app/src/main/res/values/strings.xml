@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Home Assistant Client</string>
+
+    <!-- Главный экран (заглушка) -->
+    <string name="main_title">Home Assistant Client</string>
+    <string name="main_placeholder">Приложение в разработке.\nСначала настройте подключение к серверу Home Assistant.</string>
+    <string name="open_settings">Настройки подключения</string>
+
+    <!-- Экран настроек подключения -->
+    <string name="settings_title">Настройки подключения</string>
+    <string name="settings_placeholder">Форма настроек появится на следующем шаге.</string>
+</resources>
