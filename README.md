@@ -17,19 +17,24 @@
 
 ## Быстрый старт
 
-1. Установите JDK 17 и Android SDK (платформа Android 35 / compileSdk 35).
-2. Скопируйте `local.properties.example` в `local.properties` и укажите путь к Android SDK (`sdk.dir=...`). Файл `local.properties` не попадает в Git.
-3. Откройте корень репозитория в GigaIDE (File → Open) и дождитесь синхронизации Gradle.
-4. Запустите приложение на устройстве/эмуляторе или соберите APK:
-   ```bash
-   ./gradlew :app:assembleDebug
-   ```
-5. На главном экране нажмите «Настройки подключения», заполните адрес и учётные данные, нажмите «Проверить подключение».
+Подробная инструкция для Windows и разбор ошибок — в [`docs/BUILD.md`](docs/BUILD.md).
 
-Команды проверки:
-```bash
-./gradlew :app:testDebugUnitTest :app:assembleDebug
-```
+Коротко:
+
+1. Установите **JDK 17** (у вас: `C:\Java\jdk-17.0.16.8-hotspot\`) и **Android SDK** (Platform API 35, Build-Tools 35.x). JDK и SDK — это разные вещи.
+2. В GigaIDE: **Settings → Languages & Frameworks → Android SDK** — скопируйте путь к SDK.
+3. Создайте в корне проекта файл `local.properties` (шаблон — `local.properties.example`) и укажите путь к SDK:
+   ```properties
+   sdk.dir=C:/Users/ВАШЕ_ИМЯ/AppData/Local/Android/Sdk
+   ```
+   Файл не попадает в Git.
+4. В GigaIDE: **Settings → Build Tools → Gradle → Gradle JVM** → JDK 17. Затем **Sync Project with Gradle Files**.
+5. Соберите и проверьте в терминале IDE:
+   ```bat
+   gradlew.bat :app:testDebugUnitTest
+   gradlew.bat :app:assembleDebug
+   ```
+6. Запустите приложение, нажмите «Настройки подключения», введите адрес и учётные данные, нажмите «Проверить подключение».
 
 ## Документация
 
@@ -37,6 +42,7 @@
 | --- | --- |
 | [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md) | Хронологический журнал действий и коммитов — начинайте с него, чтобы понять, как строился код |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Пакеты, слои, поток проверки подключения, ключевые решения, технический долг |
+| [`docs/BUILD.md`](docs/BUILD.md) | Сборка на Windows: JDK и Android SDK, `local.properties`, типичные ошибки сборки |
 | [`docs/CONNECTION.md`](docs/CONNECTION.md) | Адрес, HTTP/HTTPS, сертификаты, токен и логин/пароль, категории ошибок, хранение, ручная проверка |
 | [`docs/REFERENCE_WIDGET.md`](docs/REFERENCE_WIDGET.md) | Что было в `ha-sensor-widget.zip` и что из этого взято |
 

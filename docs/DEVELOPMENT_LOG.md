@@ -28,6 +28,18 @@
 - `.gitignore` (в т.ч. `local.properties`), `gradle.properties`, `local.properties.example`.
 - **Проверка:** сборка не запускалась (нет JDK/Android SDK в песочнице; `services.gradle.org` недоступен). Нужно выполнить `./gradlew :app:assembleDebug` локально.
 
+### Исправление сборки на Windows (коммит: «docs: инструкция по сборке на Windows, local.properties и окончания строк»)
+- **Симптом:** `SDK location not found ... local.properties`. Пользователь указал путь к JDK (`C:\Java\jdk-17.0.16.8-hotspot\`), но Gradle ищет **Android SDK**.
+- **Причина:** JDK и Android SDK — разные компоненты. `sdk.dir` в `local.properties` должен указывать на каталог Android SDK. В проекте он не был задан, а в инструкции это не было разделено.
+- **Что сделано:**
+  - `docs/BUILD.md` — пошагово: установка Android SDK (API 35, Build-Tools), `local.properties` (пример пути для Windows), Gradle JVM = JDK 17, команды `gradlew.bat`, таблица типичных ошибок.
+  - `local.properties.example` переписан: явно сказано про SDK и JDK, даны варианты путей (Windows, macOS, Linux), плейсхолдер в ASCII.
+  - `README.md` — быстрый старт для Windows со ссылкой на `BUILD.md`.
+  - `.gitattributes`: при checkout `gradlew.bat` и `*.bat` получают CRLF, `gradlew` и `*.kts`/`*.properties` — LF; `gradle-wrapper.jar` помечен бинарным. В самом репозитории (индекс) файлы хранятся с LF, как и раньше; для уже существующих клонов CRLF появится после пересоздания checkout.
+- **Не сделано:** `local.properties` не создан в репозитории: путь к SDK у каждого свой и файл не коммитится.
+- **Проверка:** сборка не запускалась (нет SDK в песочнице). Первый запуск `gradlew.bat :app:assembleDebug` на машине пользователя — следующий шаг.
+- **Заметка о ветке:** после сессии локальная ветка в песочнице откатилась к `77fb9d7`, а файлы остались неотслеженными. Ветка сверена с `origin/arena/6511c5b1-homeassistantclient` (`2a23444`) через `git reset --mixed` без смены ветки; дальнейшие коммиты идут поверх `2a23444`.
+
 ### Экран настроек и документация подключения (коммит: «feat: экран настроек подключения и проверка»)
 - `ui/settings/SettingsScreen.kt` — Compose-форма: адрес с предупреждением про HTTP; переключатель «Долгосрочный токен» / «Логин и пароль»; TLS-переключатель «Игнорировать ошибки сертификата» с предупреждением; импорт сертификата (`OpenDocument`), удаление импортированных; «Сохранить», «Проверить подключение», «Забыть токен и сессию».
 - `ui/settings/SettingsActivity.kt` — создаёт `ConnectionSettingsRepository`, показывает форму.
@@ -60,4 +72,4 @@
 1. ~~Gradle-каркас~~ и ~~пустой `MainActivity`~~ — сделано.
 2. ~~Модели, валидация URL, TLS, авторизация, `ConnectionTester`~~ — сделано, с unit-тестами.
 3. ~~Экран настроек~~ — сделано.
-4. Сборка и тесты на машине с JDK 17 и Android SDK; исправление найденных ошибок.
+4. Первая сборка и тесты на машине пользователя (JDK 17 + Android SDK 35); исправление найденных ошибок.

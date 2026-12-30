@@ -1,11 +1,20 @@
-# Copy this file to local.properties in the project root and set your Android SDK path.
-# local.properties is local to each machine and is ignored by Git.
+# Скопируйте этот файл в local.properties (в корне проекта, рядом с settings.gradle.kts)
+# и укажите путь к Android SDK. local.properties НЕ попадает в Git: он у каждого свой.
 #
-# Windows example:
-# sdk.dir=C:/Users/YOUR_USER_NAME/AppData/Local/Android/Sdk
+# ВАЖНО: это путь к ANDROID SDK, а не к JDK. JDK (C:\Java\jdk-17...) задаётся отдельно,
+# см. docs/BUILD.md.
 #
-# macOS example:
-# sdk.dir=/Users/YOUR_USER_NAME/Library/Android/sdk
+# Windows (обычный путь Android Studio / GigaIDE). Прямые слэши "/" работают в Windows:
+# sdk.dir=C:/Users/YOUR_USER/AppData/Local/Android/Sdk
 #
-# Linux example:
-# sdk.dir=/home/YOUR_USER_NAME/Android/Sdk
+# Или с экранированием обратных слэшей:
+# sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+#
+# macOS:
+# sdk.dir=/Users/YOUR_USER/Library/Android/sdk
+#
+# Linux:
+# sdk.dir=/home/YOUR_USER/Android/Sdk
+#
+# Вместо этого файла можно задать переменную окружения ANDROID_HOME с тем же путём.
+sdk.dir=C:/Users/YOUR_USER/AppData/Local/Android/Sdk
