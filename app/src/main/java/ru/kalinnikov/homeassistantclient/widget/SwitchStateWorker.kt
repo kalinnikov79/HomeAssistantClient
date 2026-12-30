@@ -11,20 +11,12 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ru.kalinnikov.homeassistantclient.data.settings.ConnectionAccess
-import ru.kalinnikov.homeassistantclient.data.settings.ConnectionSettingsRepository
-import ru.kalinnikov.homeassistantclient.data.source.homeassistant.ConnectionException
-import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HomeAssistantApiClient
-import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HttpUrlConnectionTransport
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Фоновое обновление состояний виджетов.
- *
- * WorkManager запускает задачу раз в 15 минут (минимум для периодических задач Android).
- * Каждый виджет проверяется, только когда прошёл его собственный интервал, поэтому
- * интервал виджета задаёт частоту, но с точностью до 15 минут.
+ * Фоновая задача WorkManager.
+ * - Без входных данных — периодическая проверка: обновляются только виджеты, у которых прошёл их интервал.
+ * - С [KEY_WIDGET_ID] — обновление одного виджета независимо от интервала (запрос после тапа).
  */
 class SwitchStateWorker(
     context: Context,
@@ -32,49 +24,29 @@ class SwitchStateWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        refresh(force = inputData.getBoolean(KEY_FORCE, false))
-    }
-
-    private fun refresh(force: Boolean): Result {
         val store = WidgetConfigStore(applicationContext)
-        val now = System.currentTimeMillis()
-        val due = store.allConfigs().filter {
-            force || WidgetLogic.isDue(now, store.lastCheck(it.widgetId), it.intervalMinutes)
-        }
-        if (due.isEmpty()) return Result.success()
-
-        // Сетевые ошибки не считаем провалом задачи: состояние просто не обновится до следующего цикла.
-        val states = try {
-            val resolved = ConnectionAccess(ConnectionSettingsRepository(applicationContext)).resolve()
-            HomeAssistantApiClient(HttpUrlConnectionTransport())
-                .listStates(resolved.url, resolved.accessToken, resolved.tls)
-        } catch (e: ConnectionException) {
-            return Result.success()
-        } catch (e: IOException) {
-            return Result.success()
-        }
-
-        val byId = states.associateBy { it.entityId }
-        due.forEach { config ->
-            config.keys.forEach { key ->
-                store.setCachedState(key.entityId, byId[key.entityId]?.state ?: "unavailable")
+        val widgetId = inputData.getInt(KEY_WIDGET_ID, -1)
+        val configs = if (widgetId >= 0) {
+            listOfNotNull(store.load(widgetId))
+        } else {
+            val now = System.currentTimeMillis()
+            store.allConfigs().filter {
+                WidgetLogic.isDue(now, store.lastCheck(it.widgetId), it.intervalMinutes)
             }
-            store.setLastCheck(config.widgetId, now)
         }
-        SwitchWidgetRenderer.renderAll(applicationContext)
-        return Result.success()
+        WidgetStateUpdater.refresh(applicationContext, configs)
+        Result.success()
     }
 
     companion object {
-        const val KEY_FORCE = "force"
+        const val KEY_WIDGET_ID = "widget_id"
     }
 }
 
-/** Запуск и остановка фоновых проверок. */
+/** Запуск и остановка фоновых задач. */
 object SwitchWorkScheduler {
 
     private const val PERIODIC_NAME = "switch_widget_periodic"
-    private const val NOW_NAME = "switch_widget_now"
 
     /** Периодическая проверка каждые 15 минут. Уже запланированную не перезаписывает. */
     fun ensurePeriodic(context: Context) {
@@ -86,13 +58,20 @@ object SwitchWorkScheduler {
             .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    /** Немедленное обновление всех виджетов, например сразу после сохранения настроек. */
-    fun refreshNow(context: Context) {
+    /**
+     * Обновляет один виджет через [delayMs] миллисекунд, например через 3 секунды после тапа.
+     * Повторный тап перезапускает отсчёт, поэтому запрос идёт один раз, после последнего действия.
+     */
+    fun refreshWidgetAfter(context: Context, widgetId: Int, delayMs: Long) {
         val request = OneTimeWorkRequestBuilder<SwitchStateWorker>()
-            .setInputData(workDataOf(SwitchStateWorker.KEY_FORCE to true))
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(SwitchStateWorker.KEY_WIDGET_ID to widgetId))
             .build()
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "switch_widget_after_tap_$widgetId",
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
     }
 
     /** Останавливает периодические проверки, когда не осталось ни одного виджета. */

@@ -22,6 +22,9 @@ object WidgetLogic {
     fun keyCountFor(providerClassName: String?): Int =
         if (providerClassName?.contains("TwoKey") == true) 2 else 1
 
+    /** Квадратная ячейка 1x1 (фон без скругления, одна общая подпись для двух клавиш). */
+    fun isSquare(providerClassName: String?): Boolean = providerClassName?.contains("1x1") == true
+
     fun isToggleable(entityId: String): Boolean =
         EntityIds.isValid(entityId) && entityId.substringBefore('.') in TOGGLEABLE_DOMAINS
 

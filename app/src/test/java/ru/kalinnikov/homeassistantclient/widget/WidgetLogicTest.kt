@@ -17,6 +17,14 @@ class WidgetLogicTest {
     }
 
     @Test
+    fun squareIsOnlyOneByOne() {
+        assertTrue(WidgetLogic.isSquare("ru.kalinnikov.homeassistantclient.widget.TwoKeyWidget1x1"))
+        assertTrue(WidgetLogic.isSquare("ru.kalinnikov.homeassistantclient.widget.OneKeyWidget1x1"))
+        assertFalse(WidgetLogic.isSquare("ru.kalinnikov.homeassistantclient.widget.OneKeyWidget2x1"))
+        assertFalse(WidgetLogic.isSquare(null))
+    }
+
+    @Test
     fun onlySwitchAndInputBooleanAreToggleable() {
         assertTrue(WidgetLogic.isToggleable("switch.kitchen"))
         assertTrue(WidgetLogic.isToggleable("input_boolean.guest_mode"))

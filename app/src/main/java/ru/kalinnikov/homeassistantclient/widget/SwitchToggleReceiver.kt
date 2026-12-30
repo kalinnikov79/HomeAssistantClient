@@ -18,8 +18,9 @@ import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HomeAssistant
 import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HttpUrlConnectionTransport
 
 /**
- * Обрабатывает нажатие на выключатель: переключает сущность в Home Assistant,
- * затем читает её новое состояние и перерисовывает виджеты.
+ * Обрабатывает нажатие на выключатель: переключает сущность в Home Assistant.
+ * Состояние виджета обновляется через [AFTER_TAP_DELAY_MS] после нажатия, а не сразу:
+ * за это время устройство успевает переключиться.
  *
  * Работа идёт в фоне через goAsync(), чтобы не блокировать поток broadcast.
  */
@@ -46,17 +47,14 @@ class SwitchToggleReceiver : BroadcastReceiver() {
     }
 
     private fun toggle(context: Context, widgetId: Int, keyIndex: Int) {
-        val store = WidgetConfigStore(context)
-        val config = store.load(widgetId) ?: return
+        val config = WidgetConfigStore(context).load(widgetId) ?: return
         val key = config.keys.getOrNull(keyIndex) ?: return
 
         val resolved = ConnectionAccess(ConnectionSettingsRepository(context)).resolve()
-        val api = HomeAssistantApiClient(HttpUrlConnectionTransport())
-        api.toggle(resolved.url, resolved.accessToken, resolved.tls, key.entityId)
+        HomeAssistantApiClient(HttpUrlConnectionTransport())
+            .toggle(resolved.url, resolved.accessToken, resolved.tls, key.entityId)
 
-        val state = api.getState(resolved.url, resolved.accessToken, resolved.tls, key.entityId)
-        store.setCachedState(key.entityId, state.state)
-        SwitchWidgetRenderer.renderAll(context)
+        SwitchWorkScheduler.refreshWidgetAfter(context, widgetId, AFTER_TAP_DELAY_MS)
     }
 
     private fun showToast(context: Context, text: String) {
@@ -69,6 +67,9 @@ class SwitchToggleReceiver : BroadcastReceiver() {
         const val ACTION_TOGGLE = "ru.kalinnikov.homeassistantclient.action.TOGGLE"
         const val EXTRA_WIDGET_ID = "widget_id"
         const val EXTRA_KEY_INDEX = "key_index"
+
+        /** Задержка перед запросом состояния после тапа. */
+        const val AFTER_TAP_DELAY_MS = 3_000L
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }

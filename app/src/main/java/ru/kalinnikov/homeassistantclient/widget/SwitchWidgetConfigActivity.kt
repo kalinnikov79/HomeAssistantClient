@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -69,8 +70,10 @@ class SwitchWidgetConfigActivity : ComponentActivity() {
             return
         }
 
-        val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)
-        val keyCount = WidgetLogic.keyCountFor(info?.provider?.className)
+        val className = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
+        val keyCount = WidgetLogic.keyCountFor(className)
+        // Два выключателя в 1x1: одна подпись на оба, поэтому поле подписи одно.
+        val singleCaption = keyCount == 2 && WidgetLogic.isSquare(className)
         val existing = WidgetConfigStore(applicationContext).load(widgetId)
         val repository = ConnectionSettingsRepository(applicationContext)
 
@@ -79,6 +82,7 @@ class SwitchWidgetConfigActivity : ComponentActivity() {
                 SwitchConfigScreen(
                     widgetId = widgetId,
                     keyCount = keyCount,
+                    singleCaption = singleCaption,
                     existing = existing,
                     repository = repository,
                     onSave = ::save,
@@ -91,12 +95,13 @@ class SwitchWidgetConfigActivity : ComponentActivity() {
     private fun save(config: SwitchWidgetConfig) {
         WidgetConfigStore(applicationContext).save(config)
         SwitchWorkScheduler.ensurePeriodic(applicationContext)
-        SwitchWorkScheduler.refreshNow(applicationContext)
         SwitchWidgetRenderer.render(
             applicationContext,
             AppWidgetManager.getInstance(applicationContext),
             widgetId,
         )
+        // Принудительный запрос состояния сразу после создания или изменения виджета.
+        WidgetStateUpdater.refreshAsync(applicationContext, listOf(config))
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         finish()
     }
@@ -116,6 +121,7 @@ private fun loadToggleable(repository: ConnectionSettingsRepository): Result<Lis
 private fun SwitchConfigScreen(
     widgetId: Int,
     keyCount: Int,
+    singleCaption: Boolean,
     existing: SwitchWidgetConfig?,
     repository: ConnectionSettingsRepository,
     onSave: (SwitchWidgetConfig) -> Unit,
@@ -156,7 +162,12 @@ private fun SwitchConfigScreen(
     val selectedIds = listOf(entity0, entity1)
     val captions = listOf(caption0, caption1)
     val interval = WidgetLogic.parseInterval(intervalText)
-    val slotsFilled = (0 until keyCount).all { selectedIds[it].isNotEmpty() && captions[it].isNotBlank() }
+    val captionsFilled = if (singleCaption) {
+        caption0.isNotBlank()
+    } else {
+        (0 until keyCount).all { captions[it].isNotBlank() }
+    }
+    val slotsFilled = (0 until keyCount).all { selectedIds[it].isNotEmpty() } && captionsFilled
     val distinct = keyCount == 1 || entity0 != entity1
     val canSave = !loading && loadError == null && interval != null && slotsFilled && distinct
 
@@ -172,7 +183,7 @@ private fun SwitchConfigScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (loading) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator()
                     Text("  Загружаем выключатели из Home Assistant…")
                 }
@@ -200,20 +211,41 @@ private fun SwitchConfigScreen(
                     val chosen = entities.firstOrNull { it.entityId == selectedIds[slot] }
                     Text(chosen?.let { it.friendlyName ?: it.entityId } ?: "Выберите выключатель")
                 }
+            }
+
+            if (singleCaption) {
                 OutlinedTextField(
-                    value = captions[slot],
-                    onValueChange = {
-                        val limited = it.take(WidgetLogic.MAX_CAPTION_LENGTH)
-                        if (slot == 0) {
-                            caption0 = limited
-                        } else {
-                            caption1 = limited
-                        }
-                    },
-                    label = { Text("Подпись под выключателем") },
+                    value = caption0,
+                    onValueChange = { caption0 = it.take(WidgetLogic.MAX_CAPTION_LENGTH) },
+                    label = { Text("Подпись под выключателями") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            } else {
+                for (slot in 0 until keyCount) {
+                    OutlinedTextField(
+                        value = captions[slot],
+                        onValueChange = {
+                            val limited = it.take(WidgetLogic.MAX_CAPTION_LENGTH)
+                            if (slot == 0) {
+                                caption0 = limited
+                            } else {
+                                caption1 = limited
+                            }
+                        },
+                        label = {
+                            Text(
+                                if (keyCount == 1) {
+                                    "Подпись под выключателем"
+                                } else {
+                                    "Подпись под выключателем ${slot + 1}"
+                                },
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             OutlinedTextField(
@@ -242,10 +274,15 @@ private fun SwitchConfigScreen(
                                 SwitchWidgetConfig(
                                     widgetId = widgetId,
                                     keyCount = keyCount,
-                                    keys = (0 until keyCount).map {
+                                    keys = (0 until keyCount).map { slot ->
                                         SwitchKey(
-                                            entityId = selectedIds[it],
-                                            caption = captions[it].trim(),
+                                            entityId = selectedIds[slot],
+                                            // Для общей подписи вторая клавиша хранит пустую строку.
+                                            caption = if (singleCaption && slot == 1) {
+                                                ""
+                                            } else {
+                                                captions[slot].trim()
+                                            },
                                         )
                                     },
                                     intervalMinutes = interval,
