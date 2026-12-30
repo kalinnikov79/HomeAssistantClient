@@ -24,8 +24,18 @@ class HomeAssistantApiClient(private val transport: HttpTransport) {
      * Возвращает количество сущностей. Заодно проверяет, что адрес — это Home Assistant
      * и токен действителен: без этого `/api/states` вернёт 401 или не-JSON.
      */
-    fun countEntities(url: HomeAssistantUrl, accessToken: String, tls: TlsConfig): Int =
-        listStates(url, accessToken, tls).size
+    fun countEntities(url: HomeAssistantUrl, accessToken: String, tls: TlsConfig): Int {
+        val response = transport.execute(get(url.endpoint("/api/states"), accessToken), tls)
+        response.requireSuccess()
+        // Считаем элементы списка как есть: разбор отдельных сущностей здесь не нужен,
+        // и неполная запись не должна обнулять счётчик.
+        val items = HaJson.parse(response.body) as? List<*>
+            ?: throw ConnectionException(
+                FailureKind.NOT_HOME_ASSISTANT,
+                "Ответ на /api/states не похож на ответ Home Assistant.",
+            )
+        return items.size
+    }
 
     /** `GET /api/states` — все сущности. */
     fun listStates(url: HomeAssistantUrl, accessToken: String, tls: TlsConfig): List<EntityState> {

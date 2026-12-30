@@ -28,6 +28,18 @@ class EntityStatesTest {
     }
 
     @Test
+    fun countEntitiesCountsItemsEvenWithoutStateField() {
+        // Регрессия: раньше счётчик брал только полностью разобранные сущности и давал 0.
+        val transport = object : HttpTransport {
+            override fun execute(request: HttpRequest, tls: TlsConfig): HttpResponse =
+                HttpResponse(200, "[{\"entity_id\":\"sensor.a\"},{\"entity_id\":\"light.b\"}]")
+        }
+        val url = HomeAssistantUrl.parse("http://ha.local:8123")
+
+        assertEquals(2, HomeAssistantApiClient(transport).countEntities(url, "tok", TlsConfig()))
+    }
+
+    @Test
     fun nonListAnswerIsNotHomeAssistant() {
         val error = assertThrows(ConnectionException::class.java) { parseEntityStates("{\"message\":\"ok\"}") }
         assertEquals(FailureKind.NOT_HOME_ASSISTANT, error.kind)
