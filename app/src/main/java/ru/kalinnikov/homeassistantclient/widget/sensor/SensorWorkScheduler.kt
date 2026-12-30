@@ -1,6 +1,7 @@
 package ru.kalinnikov.homeassistantclient.widget.sensor
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
@@ -26,7 +27,8 @@ class SensorStateWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val requested = inputData.getIntArray(KEY_WIDGET_IDS)?.toList()
-        val ids = requested ?: SensorWidgetConfigStore(applicationContext).allIds().toList()
+        // Периодически обновляем все виджеты: список от системы плюс сохранённый набор.
+        val ids = requested ?: (SensorWidgetConfigStore(applicationContext).allIds() + systemWidgetIds()).toList()
         try {
             SensorWidgetUpdater.refresh(applicationContext, ids)
             Result.success()
@@ -36,6 +38,11 @@ class SensorStateWorker(
             Result.failure()
         }
     }
+
+    private fun systemWidgetIds(): List<Int> =
+        AppWidgetManager.getInstance(applicationContext)
+            .getAppWidgetIds(ComponentName(applicationContext, SensorWidgetProvider::class.java))
+            .toList()
 
     companion object {
         const val KEY_WIDGET_IDS = "widget_ids"

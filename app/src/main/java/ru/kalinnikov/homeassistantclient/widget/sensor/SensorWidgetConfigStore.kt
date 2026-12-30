@@ -36,7 +36,9 @@ class SensorWidgetConfigStore(context: Context) {
 
     /** Настройки виджета или null, если виджет не настроен. */
     fun load(widgetId: Int): SensorWidgetConfig? {
-        if (widgetId !in allIds()) return null
+        // Признак «виджет настроен» — собственный ключ виджета. Набор widget_ids лишь перечисляет виджеты,
+        // и если он рассинхронизировался, настроенный виджет не должен пропадать из обновления.
+        if (!prefs.contains(slot(widgetId, "count"))) return null
         val count = prefs.getInt(slot(widgetId, "count"), 0).coerceIn(0, MAX_SENSORS)
         val sensors = (0 until count).mapNotNull { index ->
             val entityId = prefs.getString(slot(widgetId, "e$index"), null)?.takeIf { it.isNotBlank() }
@@ -64,7 +66,7 @@ class SensorWidgetConfigStore(context: Context) {
     }
 
     /** Сохраняет настройки. Число датчиков от 1 до [MAX_SENSORS], без повторов. */
-    fun save(config: SensorWidgetConfig) {
+    fun save(config: SensorWidgetConfig) = synchronized(LOCK) {
         require(config.sensors.size in 1..MAX_SENSORS) { "Датчиков должно быть от 1 до $MAX_SENSORS" }
         require(config.sensors.map(SensorItem::entityId).distinct().size == config.sensors.size) {
             "Датчики не должны повторяться"
@@ -99,7 +101,7 @@ class SensorWidgetConfigStore(context: Context) {
         prefs.edit().putLong(slot(widgetId, "last"), timeMs).apply()
     }
 
-    fun delete(widgetId: Int) {
+    fun delete(widgetId: Int) = synchronized(LOCK) {
         val ids = allIds().filter { it != widgetId }.map { it.toString() }.toSet()
         val editor = prefs.edit().putStringSet(KEY_IDS, ids)
         for (field in listOf("count", "vs", "ls", "bg", "last")) editor.remove(slot(widgetId, field))
@@ -163,5 +165,8 @@ class SensorWidgetConfigStore(context: Context) {
         const val DEFAULT_VALUE_TEXT_COLOR = -1379590 // #FFEAF2FA
         private const val PREFS = "sensor_widgets"
         private const val KEY_IDS = "widget_ids"
+
+        /** Защищает чтение и запись набора widget_ids от параллельных save и delete. */
+        private val LOCK = Any()
     }
 }
