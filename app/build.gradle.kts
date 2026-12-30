@@ -36,6 +36,22 @@ android {
     }
 }
 
+// Имена APK на выходе:
+//   debug   -> app/build/outputs/apk/debug/HAClient-Debug.apk
+//   release -> app/build/outputs/apk/release/HAClient.apk (без подписи, если не задан signingConfig)
+androidComponents {
+    onVariants { variant ->
+        val apkName = when (variant.buildType) {
+            "debug" -> "HAClient-Debug.apk"
+            "release" -> "HAClient.apk"
+            else -> "HAClient-${variant.buildType}.apk"
+        }
+        variant.outputs.forEach { output ->
+            output.outputFileName.set(apkName)
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

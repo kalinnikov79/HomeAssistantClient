@@ -71,7 +71,8 @@ gradlew.bat :app:assembleDebug
 ```
 
 - Первый запуск скачивает Gradle 8.9 и зависимости. Это может занять несколько минут.
-- APK появится в `app\build\outputs\apk\debug\app-debug.apk`.
+- APK появится в `app\build\outputs\apk\debug\HAClient-Debug.apk` (имя задано в `app/build.gradle.kts`, блок `androidComponents`).
+- Release-сборка (`gradlew.bat :app:assembleRelease`) даст `app\build\outputs\apk\release\HAClient.apk`. Подписи пока нет, поэтому такой APK не установится на телефон без подписи.
 - Тесты: отчёт в `app\build\reports\tests\testDebugUnitTest\index.html`.
 
 Можно собрать и через кнопку **Run** в IDE на подключённом устройстве или эмуляторе (минимум Android 9, API 28).

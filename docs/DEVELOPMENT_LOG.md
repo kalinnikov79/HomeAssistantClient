@@ -39,6 +39,13 @@
   - Неверные данные: для токена получена ошибка 401 (ожидаемо). Для логина и пароля получено сообщение «Неверный логин или пароль» (ожидаемо: HTTP 200 с `invalid_auth`).
   - Самоподписанный сертификат и режим «игнорировать ошибки» не проверялись (сценарий был с доверенным сертификатом).
 
+### Имена APK (коммит: «build: имена APK HAClient.apk и HAClient-Debug.apk»)
+- Задача пользователя: файл на выходе называется `HAClient.apk`, debug-вариант — `HAClient-Debug.apk`.
+- Сделано: в `app/build.gradle.kts` блок `androidComponents { onVariants { ... } }` задаёт `outputFileName` для каждого варианта: debug → `HAClient-Debug.apk`, release → `HAClient.apk`, прочие → `HAClient-<тип>.apk`.
+- `docs/BUILD.md` обновлён: пути к APK для debug и release, отмечено, что release без подписи.
+- **Проверка:** пока не выполнена. Нужно `gradlew.bat :app:assembleDebug` и убедиться, что в `app\build\outputs\apk\debug\` появился `HAClient-Debug.apk`.
+- **Риск:** подписи для release нет (signingConfig не задан), поэтому `HAClient.apk` будет неподписанным. Для установки на телефон используйте debug-вариант.
+
 ### Исправление сборки на Windows (коммит: «docs: инструкция по сборке на Windows, local.properties и окончания строк»)
 - **Симптом:** `SDK location not found ... local.properties`. Пользователь указал путь к JDK (`C:\Java\jdk-17.0.16.8-hotspot\`), но Gradle ищет **Android SDK**.
 - **Причина:** JDK и Android SDK — разные компоненты. `sdk.dir` в `local.properties` должен указывать на каталог Android SDK. В проекте он не был задан, а в инструкции это не было разделено.
