@@ -28,6 +28,14 @@
 - `.gitignore` (в т.ч. `local.properties`), `gradle.properties`, `local.properties.example`.
 - **Проверка:** сборка не запускалась (нет JDK/Android SDK в песочнице; `services.gradle.org` недоступен). Нужно выполнить `./gradlew :app:assembleDebug` локально.
 
+### Слой подключения к Home Assistant (коммит: «feat: слой подключения к Home Assistant и тесты»)
+- `data/source/homeassistant/`: `HomeAssistantUrl` (проверка и нормализация адреса), `TlsConfig` + `TlsSupport` (системное доверие, импорт PEM/DER, режим «игнорировать ошибки»), `HttpTransport` + `HttpUrlConnectionTransport` (сеть без редиректов, таймауты 5/10 с), `HomeAssistantAuth` (login_flow → token → refresh), `HomeAssistantApiClient` (`GET /api/states`), `ConnectionTester` (оркестрация «проверить»), `ConnectionFailure` (категории ошибок), `HaJson` (разбор JSON и экранирование).
+- `data/settings/`: `ConnectionSettings` (несекретные поля), `SecretStore` (AES/GCM + Android Keystore, файл в `noBackupFilesDir`), `ConnectionSettingsRepository` (SharedPreferences + секреты; refresh token привязан к адресу).
+- Решение: `ConnectionTester` ничего не сохраняет. Он возвращает `newRefreshToken`, а сохраняет вызывающий код. Пароль не сохраняется никогда.
+- Решение: TLS-доверие для самоподписанного сертификата — импорт его PEM/DER в дополнение к системным CA. Флаг «игнорировать ошибки» отключает проверку полностью и помечен как только для отладки.
+- Тесты (JVM, без сети): `HomeAssistantUrlTest`, `ConnectionTesterTest` (токен, логин/пароль, MFA, refresh, 401, 404/не-JSON, редирект, TLS, сеть, отсутствие секретов в toString), `HaJsonAndTlsTest`.
+- **Проверка:** тесты не запускались (нет JDK в песочнице). Запустить: `./gradlew :app:testDebugUnitTest`.
+
 ### Документация (коммит: «docs: README, архитектура, журнал и описание референса»)
 - `README.md` — цель, статус, быстрый старт, список документов, раздел безопасности.
 - `docs/ARCHITECTURE.md` — слои (`ui`, `data/settings`, `data/source/homeassistant`), принципы, ключевые решения, точки расширения.
