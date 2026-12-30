@@ -9,5 +9,4 @@
 
     <!-- Экран настроек подключения -->
     <string name="settings_title">Настройки подключения</string>
-    <string name="settings_placeholder">Форма настроек появится на следующем шаге.</string>
 </resources>

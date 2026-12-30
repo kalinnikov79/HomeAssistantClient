@@ -28,6 +28,14 @@
 - `.gitignore` (в т.ч. `local.properties`), `gradle.properties`, `local.properties.example`.
 - **Проверка:** сборка не запускалась (нет JDK/Android SDK в песочнице; `services.gradle.org` недоступен). Нужно выполнить `./gradlew :app:assembleDebug` локально.
 
+### Экран настроек и документация подключения (коммит: «feat: экран настроек подключения и проверка»)
+- `ui/settings/SettingsScreen.kt` — Compose-форма: адрес с предупреждением про HTTP; переключатель «Долгосрочный токен» / «Логин и пароль»; TLS-переключатель «Игнорировать ошибки сертификата» с предупреждением; импорт сертификата (`OpenDocument`), удаление импортированных; «Сохранить», «Проверить подключение», «Забыть токен и сессию».
+- `ui/settings/SettingsActivity.kt` — создаёт `ConnectionSettingsRepository`, показывает форму.
+- Токен и пароль не сохраняются в `rememberSaveable`. Значения состояния читаются в основном потоке до перехода в `Dispatchers.IO`.
+- `docs/CONNECTION.md` — подробное описание подключения: адрес, TLS, оба способа входа, категории ошибок, хранение, ручная проверка.
+- `docs/ARCHITECTURE.md` переписан по факту кода (раньше содержал планы, которые изменились: `AuthMode` живёт в слое источника, `ConnectionTester` без побочных эффектов).
+- **Проверка:** сборка и тесты не запускались (нет JDK/Android SDK). Ручная проверка на устройстве не проводилась.
+
 ### Слой подключения к Home Assistant (коммит: «feat: слой подключения к Home Assistant и тесты»)
 - `data/source/homeassistant/`: `HomeAssistantUrl` (проверка и нормализация адреса), `TlsConfig` + `TlsSupport` (системное доверие, импорт PEM/DER, режим «игнорировать ошибки»), `HttpTransport` + `HttpUrlConnectionTransport` (сеть без редиректов, таймауты 5/10 с), `HomeAssistantAuth` (login_flow → token → refresh), `HomeAssistantApiClient` (`GET /api/states`), `ConnectionTester` (оркестрация «проверить»), `ConnectionFailure` (категории ошибок), `HaJson` (разбор JSON и экранирование).
 - `data/settings/`: `ConnectionSettings` (несекретные поля), `SecretStore` (AES/GCM + Android Keystore, файл в `noBackupFilesDir`), `ConnectionSettingsRepository` (SharedPreferences + секреты; refresh token привязан к адресу).
@@ -50,6 +58,6 @@
 
 ### Дальше по плану
 1. ~~Gradle-каркас~~ и ~~пустой `MainActivity`~~ — сделано.
-2. Модели и валидация URL, TLS-конфигурация, авторизация, `ConnectionTester` — с unit-тестами.
-3. Экран настроек (Compose) с кнопкой «Проверить подключение».
-4. Обновить этот журнал и README-статус после каждого шага.
+2. ~~Модели, валидация URL, TLS, авторизация, `ConnectionTester`~~ — сделано, с unit-тестами.
+3. ~~Экран настроек~~ — сделано.
+4. Сборка и тесты на машине с JDK 17 и Android SDK; исправление найденных ошибок.

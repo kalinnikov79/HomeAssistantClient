@@ -1,56 +1,115 @@
 # Архитектура проекта
 
+Описание построено по факту текущего кода. Если код меняется, обновляйте этот файл в том же коммите.
+
 ## Принципы
 
-1. **Одна ветка, частые коммиты.** Каждый логический слой фиксируется отдельным коммитом; журнал коммитов и [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) идут синхронно.
-2. **Разделение чистого Kotlin и Android.** Модели, валидация URL, авторизация, API-клиент и проверка подключения не зависят от `android.*` и тестируются JVM-юнит-тестами с подменным транспортом. Android-специфичные части (`Keystore`, `SharedPreferences`, `HttpsURLConnection`, Compose) вынесены на границу слоя `data`.
-3. **Направление зависимостей — только вниз:** `ui → data/settings → data/source/homeassistant`; слой источника не знает об UI и хранилище настроек.
-4. **Секреты изолированы.** `ConnectionSettingsRepository` отдаёт в UI только несекретную часть + флаги «секрет задан/не задан», а `SecretStore` читается только при выполнении сетевого запроса.
+1. **Одна ветка, частые коммиты.** Каждый логический шаг — отдельный коммит, запись в [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) — в том же коммите.
+2. **Чистый Kotlin отделён от Android.** Всё, что можно проверить без устройства (URL, TLS-настройки, разбор JSON, авторизация, API, проверка подключения), лежит в `data/source/homeassistant` и тестируется на JVM. Android-части (Keystore, SharedPreferences, Compose, Activity) лежат рядом, но тонкие.
+3. **Направление зависимостей:** `ui → data/settings → data/source/homeassistant`. Слой источника ничего не знает о хранилище и UI.
+4. **Секреты изолированы.** UI получает секреты только в момент запроса; пароль не сохраняется; `toString()` не выводит секреты.
+5. **Сеть без сюрпризов.** Нет редиректов, нет кеша, явные таймауты, ошибки превращаются в категории `FailureKind` с понятным текстом.
+
+## Дерево пакетов
+
+```
+app/src/main/java/ru/kalinnikov/homeassistantclient/
+  MainActivity.kt                      # главный экран-заглушка, кнопка настроек
+  ui/theme/Theme.kt                    # Material 3, динамические цвета на Android 12+
+  ui/settings/SettingsActivity.kt      # Activity настроек, хранит репозиторий
+  ui/settings/SettingsScreen.kt        # форма: адрес, авторизация, TLS, сохранение, проверка
+  data/settings/                       # хранение настроек и секретов (Android)
+    ConnectionSettings.kt              #   несекретные настройки (модель)
+    ConnectionSettingsRepository.kt    #   SharedPreferences + секреты, привязка refresh token к адресу
+    SecretStore.kt                     #   AES/GCM + Android Keystore, файл в noBackupFilesDir
+  data/source/homeassistant/           # сеть и протокол (чистый Kotlin)
+    HomeAssistantUrl.kt                #   валидация и нормализация адреса
+    TlsConfig.kt                       #   TlsConfig + TlsSupport (доверие, PEM/DER, trust-all)
+    HttpTransport.kt                   #   интерфейс транспорта и модели запроса/ответа
+    HttpUrlConnectionTransport.kt      #   реализация на HttpURLConnection
+    HomeAssistantAuth.kt               #   login_flow, token (code / refresh)
+    HomeAssistantApiClient.kt          #   GET /api/states
+    ConnectionTester.kt                #   AuthMode, запрос и результат проверки, оркестрация
+    ConnectionFailure.kt               #   FailureKind, ConnectionException, разбор HTTP-статусов
+    HaJson.kt                          #   разбор JSON через Moshi, экранирование строк
+app/src/test/java/...                  # JVM unit-тесты
+docs/                                  # документация
+```
 
 ## Слои
 
-### `data/settings`
+### `data/source/homeassistant` — протокол
 
-- `ConnectionSettings.kt` — `AuthMode` (`TOKEN`, `USERNAME_PASSWORD`), `TlsSettings`, `ConnectionSettings` (только несекретные поля), `ConnectionSecrets` (токен, логин, пароль, OAuth-токены), `ImportedCertificate` (имя + PEM).
-- `SecretStore.kt` — AES/GCM-шифрование файла `secrets.properties` в `context.noBackupFilesDir`, ключ в Android Keystore. Формат совместим по духу с референсным `HomeAssistantTokenStore`: Base64(`IV || ciphertext`) на каждую строку properties.
-- `ConnectionSettingsRepository.kt` — `SharedPreferences` для URL, режима авторизации, флага `ignoreCertificateErrors` и списка PEM-сертификатов; фасад для `SecretStore` (методы `hasToken()`, `saveSecrets()`, `secrets()` и т. д.).
+- **`HomeAssistantUrl`** — `parse(input)` возвращает нормализованный адрес или бросает `IllegalArgumentException` с текстом для пользователя. `endpoint("/api/states")` склеивает путь.
+- **`TlsConfig` и `TlsSupport`** — `TlsConfig(ignoreCertificateErrors, trustedCertificatesPem)`. `TlsSupport.socketFactory()` строит `SSLSocketFactory`:
+  - по умолчанию системное хранилище;
+  - с импортированными сертификатами — системные CA + импортированные в одном `KeyStore`;
+  - при `ignoreCertificateErrors` — trust-all (вместе с hostname verifier в транспорте).
+  - `importToPem()` принимает PEM или DER и возвращает PEM.
+- **`HttpTransport`** — интерфейс `execute(HttpRequest, TlsConfig): HttpResponse`. Единственная точка подмены сети в тестах.
+- **`HttpUrlConnectionTransport`** — реализация. Таймауты 5/10 с, `instanceFollowRedirects = false`, `useCaches = false`, TLS-настройки только для HTTPS.
+- **`HomeAssistantAuth`** — три операции: `startLoginFlow`, `submitCredentials` (возвращает authorization code), `exchangeCode` / `refresh` (возвращают `TokenPair`). Подробности — [CONNECTION.md](CONNECTION.md).
+- **`HomeAssistantApiClient`** — `countEntities()` делает `GET /api/states` с Bearer-токеном и проверяет, что ответ — JSON-массив.
+- **`ConnectionTester`** — единая точка входа «проверить»: `check(ConnectionCheckRequest): ConnectionCheckResult`. Ловит все исключения и превращает их в `Failure(kind, message)`. Ничего не сохраняет.
+- **`ConnectionFailure`** — `FailureKind` (категории ошибок), `ConnectionException`, и `HttpResponse.requireSuccess()` для стандартного разбора статусов 401/403/404/3xx/5xx.
+- **`HaJson`** — Moshi без моделей: объекты как `Map`, массивы как `List`. `quote()` экранирует строки для ручной сборки JSON.
 
-### `data/source/homeassistant`
+### `data/settings` — хранение (Android)
 
-- `HomeAssistantUrl.kt` — валидация и нормализация базового URL.
-- `HomeAssistantTls.kt` — построение `SSLSocketFactory` / `X509TrustManager`:
-  - по умолчанию — системное хранилище доверия;
-  - при импортированных сертификатах — системные CA + пользовательские сертификаты в одном `KeyStore`, передаваемом в `TrustManagerFactory`;
-  - при `ignoreCertificateErrors = true` — trust-all + `hostnameVerifier` принимающий любое имя (только для отладки).
-  - парсинг PEM (поддерживается несколько блоков в одном файле) и DER.
-- `HttpTransport.kt` — интерфейс `execute(HttpRequest, TlsSettings): HttpResponse` + модели запроса/ответа. Точка подмены для тестов.
-- `UrlConnectionTransport.kt` — реализация на `HttpURLConnection` / `HttpsURLConnection`: таймауты (connect 5 с, read 10 с), `instanceFollowRedirects = false`, `useCaches = false`, чтение тела при ошибке для разбора JSON Home Assistant, применение TLS-конфигурации.
-- `HomeAssistantAuth.kt` — два сценария:
-  - `TOKEN`: напрямую используется long-lived access token;
-  - `USERNAME_PASSWORD`: `POST /auth/login_flow` → `POST /auth/login_flow/{flow_id}` → `POST /auth/token` (`grant_type=authorization_code`), затем `grant_type=refresh_token` при истечении access token.
-- `HomeAssistantApiClient.kt` — `GET /api/states`, возвращает список сущностей (модель `HomeAssistantEntity` по образцу архива) и проверяет HTTP 2xx.
-- `ConnectionTester.kt` — оркестрация: валидация URL → получение access token → `GET /api/states` → `ConnectionCheckResult` (`Success(entityCount, newTokens)` / `Failure(message)`).
+- **`ConnectionSettings`** — несекретная модель: адрес, `AuthMode`, логин, `TlsConfig`.
+- **`SecretStore`** — зашифрованный key-value файл. `get`, `put`, `remove`, `clear`. Значения — Base64(IV || ciphertext). Если ключ потерян, `get` возвращает `null`.
+- **`ConnectionSettingsRepository`** — фасад. `loadSettings()`, `save(settings, token)` (пустой токен не затирает сохранённый), `storedLongLivedToken()`, `storedRefreshToken(url)` (только для того же адреса), `saveRefreshToken()`, `clearSecrets()`.
 
 ### `ui`
 
-- `MainActivity.kt` — экран-заглушка: название, статус подключения и кнопка «Настройки подключения» (запуск `SettingsActivity`).
-- `ui/settings/SettingsActivity.kt` — форма настроек на Jetpack Compose / Material 3: URL, переключатель способа авторизации, поля токена или логина/пароля, TLS-настройки, импорт/удаление сертификатов через SAF (`ActivityResultContracts.OpenDocument`), кнопки «Сохранить» и «Проверить подключение», текстовый статус результата.
-- `ui/theme/` — цвета, типографика и тема Material 3 (тёмная схема, в духе референсного приложения).
+- **`MainActivity`** — заглушка с текстом и кнопкой «Настройки подключения» (запускает `SettingsActivity`).
+- **`SettingsActivity`** — создаёт `ConnectionSettingsRepository` и показывает `SettingsScreen`.
+- **`SettingsScreen`** — Compose-форма:
+  - состояние несекретных полей через `rememberSaveable`;
+  - токен и пароль через `remember` (не попадают в `savedInstanceState`);
+  - «Сохранить» → `repository.save()`;
+  - «Проверить подключение» → `ConnectionTester.check()` в `Dispatchers.IO`, значения из состояния читаются заранее в основном потоке;
+  - импорт сертификата через `ActivityResultContracts.OpenDocument`.
+- **`ui/theme`** — `HomeAssistantClientTheme` (Material 3).
+
+Строки интерфейса экрана настроек пока написаны прямо в коде. Перенос в `strings.xml` — в списке технического долга.
+
+## Поток «Проверить подключение»
+
+```
+SettingsScreen.onCheck()
+  └─ (main) собрать копии значений формы
+  └─ (IO)  ConnectionCheckRequest(..., storedLongLivedToken, storedRefreshToken(url), tls)
+        └─ ConnectionTester.check()
+              ├─ HomeAssistantUrl.parse()           → INVALID_URL
+              ├─ TOKEN:  Bearer → HomeAssistantApiClient.countEntities()
+              └─ LOGIN:  login_flow → token(code) → countEntities()   (пароль в форме)
+                          или refresh → countEntities()               (пароля нет)
+        └─ Success(count, newRefreshToken?)
+  └─ если newRefreshToken → repository.saveRefreshToken(url, token)
+  └─ статус в UI
+```
 
 ## Ключевые решения
 
 | Решение | Почему |
 | --- | --- |
-| Gradle Wrapper + Kotlin DSL, без Android Studio-specific плагинов | GigaIDE (форк IDEA) открывает стандартный Gradle-проект так же, как IDEA |
-| Compose Material 3, версии из референсного архива | Проверенная совместимость Kotlin 2.0.21 + Compose plugin + BOM 2024.12.01 |
-| `HttpURLConnection` вместо OkHttp/Retrofit | Меньше зависимостей; динамический `SSLSocketFactory` на каждый запрос конфигурируется напрямую |
-| `HttpTransport` как интерфейс | Позволяет покрыть авторизацию, API и проверку подключения юнит-тестами без сети и без Android |
-| `usesCleartextTraffic="true"` | Требуется для HTTP-адресов локального Home Assistant; компенсируется предупреждениями в UI и документации |
-| Проверка по `/api/states` | Тот же endpoint, что в референсном приложении: подтверждает и доступность сервера, и валидность токена, и отдаёт количество сущностей |
-| Сохранение настроек после успешной проверки | Не нужно дважды вводить пароль: при успешном `login_flow` полученные токены сразу пишутся в `SecretStore` |
+| Gradle Kotlin DSL + Wrapper 8.9, версии из референса | GigaIDE открывает стандартный Gradle-проект; версии проверены в архиве |
+| Compose Material 3 | Современный UI, совместимость Kotlin 2.0.21 + Compose plugin |
+| `HttpURLConnection`, без OkHttp/Retrofit | Меньше зависимостей; TLS-настройки задаются прямо на соединении |
+| `HttpTransport` как интерфейс | Тесты проверки подключения идут без сети и без Android |
+| Moshi без моделей (`Any`) | Для проверки подключения достаточно `Map`/`List`; меньше кода |
+| Проверка через `/api/states` | Тот же endpoint, что в референсе: подтверждает сервер, токен и даёт число сущностей |
+| Refresh token привязан к адресу | `client_id` = адрес; при смене адреса токен не должен использоваться |
+| Пароль не сохраняется | Меньше секретов на устройстве; сессия (refresh token) покрывает повторные проверки |
+| Редиректы не выполняются | Токен не должен уйти на другой адрес |
+| `usesCleartextTraffic="true"` | Нужен для `http://` в локальной сети; риск показывается в UI и здесь |
+| `ConnectionTester` без побочных эффектов | Проверка ничего не меняет, сохранение явное и предсказуемое |
 
-## Точки расширения (следующие этапы)
+## Технический долг
 
-- Экран выбора сущностей и виджет AppWidget — по образцу `widget/` из `ha-sensor-widget.zip`.
-- Автоматическое обновление OAuth access token в фоновых запросах: `ConnectionTester.resolveAccessToken()` уже умеет рефрешить, останется вызывать его из фонового слоя.
-- `network_security_config.xml` с доменными исключениями, если в будущем потребуется запретить cleartext для внешних хостов.
+- Строки экрана настроек — в коде, не в `strings.xml`.
+- `SettingsScreen` большой (около 350 строк): при росте вынести секции в отдельные composable и перейти на ViewModel.
+- Нет `network_security_config.xml`: cleartext разрешён для всего приложения.
+- Не реализован MFA-шаг входа.
+- Refresh выполняется при каждой проверке; фонового обновления токена пока нет.
