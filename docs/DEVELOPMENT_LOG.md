@@ -41,7 +41,8 @@
 
 ### Имена APK (коммит: «build: имена APK HAClient.apk и HAClient-Debug.apk»)
 - Задача пользователя: файл на выходе называется `HAClient.apk`, debug-вариант — `HAClient-Debug.apk`.
-- Сделано: в `app/build.gradle.kts` блок `androidComponents { onVariants { ... } }` задаёт `outputFileName` для каждого варианта: debug → `HAClient-Debug.apk`, release → `HAClient.apk`, прочие → `HAClient-<тип>.apk`.
+- Сделано: в `app/build.gradle.kts` после `assembleDebug`/`assembleRelease` файл переименовывается: debug → `HAClient-Debug.apk`, release → `HAClient.apk`.
+- Первая попытка через `androidComponents { onVariants { output.outputFileName } }` дала `Unresolved reference: outputFileName` у пользователя (AGP 8.7). Исправлено переходом на `doLast` у assemble-задач, без Variant API.
 - `docs/BUILD.md` обновлён: пути к APK для debug и release, отмечено, что release без подписи.
 - **Проверка:** пока не выполнена. Нужно `gradlew.bat :app:assembleDebug` и убедиться, что в `app\build\outputs\apk\debug\` появился `HAClient-Debug.apk`.
 - **Риск:** подписи для release нет (signingConfig не задан), поэтому `HAClient.apk` будет неподписанным. Для установки на телефон используйте debug-вариант.

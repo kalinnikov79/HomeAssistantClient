@@ -38,16 +38,23 @@ android {
 
 // Имена APK на выходе:
 //   debug   -> app/build/outputs/apk/debug/HAClient-Debug.apk
-//   release -> app/build/outputs/apk/release/HAClient.apk (без подписи, если не задан signingConfig)
-androidComponents {
-    onVariants { variant ->
-        val apkName = when (variant.buildType) {
-            "debug" -> "HAClient-Debug.apk"
-            "release" -> "HAClient.apk"
-            else -> "HAClient-${variant.buildType}.apk"
-        }
-        variant.outputs.forEach { output ->
-            output.outputFileName.set(apkName)
+//   release -> app/build/outputs/apk/release/HAClient.apk (без подписи, пока не задан signingConfig)
+// AGP 8.7 не даёт задать outputFileName через Variant API (Unresolved reference), поэтому
+// файл переименовывается после сборки стандартным File API.
+val apkOutputRoot = layout.buildDirectory.dir("outputs/apk")
+
+tasks.matching { it.name == "assembleDebug" || it.name == "assembleRelease" }.configureEach {
+    doLast {
+        val buildType = if (this.name == "assembleDebug") "debug" else "release"
+        val apkDir = apkOutputRoot.get().dir(buildType).asFile
+        val targetName = if (buildType == "debug") "HAClient-Debug.apk" else "HAClient.apk"
+        val source = listOf("app-$buildType.apk", "app-$buildType-unsigned.apk")
+            .map { File(apkDir, it) }
+            .firstOrNull { it.exists() }
+        if (source != null) {
+            val target = File(apkDir, targetName)
+            if (target.exists()) target.delete()
+            source.renameTo(target)
         }
     }
 }
