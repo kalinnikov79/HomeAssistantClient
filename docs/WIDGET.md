@@ -132,7 +132,14 @@ data/source/homeassistant/HomeAssistantApiClient.kt  listStates, getState, toggl
 | --- | --- | --- | --- |
 | Датчики | `SensorWidgetProvider` | 2x1 | `res/xml/sensor_widget_info.xml` |
 
-Разметка: `res/layout/widget_sensor_three.xml` (три строки `widget_sensor_group_1..3`, название и значение в каждой, строка статуса, время обновления, кнопки «Настроить» и «Обновить»).
+Разметка: `res/layout/widget_sensor_three.xml`. Корень — `FrameLayout`: фон (`widget_background_image`) и содержимое (`widget_content`) с тремя строками `widget_sensor_group_1..3`, строкой статуса и нижней панелью `widget_footer`.
+
+Нижняя панель: кнопка настройки (шестерёнка) слева от времени последнего обновления, кнопка принудительного обновления справа. Кнопки небольшие, 24 dp, иконка 16 dp.
+
+### Цвета и фон
+
+RemoteViews не умеет менять цвет фона с сохранением скруглённых углов, поэтому фон рисуется растром (`SensorWidgetBitmaps.roundedBackground`, 240×120 px, радиус 18 px) и растягивается на размер виджета. Иконки окрашиваются тем же способом (`SensorWidgetBitmaps.icon`). Цвет текста статуса и времени выбирается по яркости фона (`primaryTextColor`, `secondaryTextColor`), чтобы оставаться читаемым на чёрном и на белом.
+
 
 ### Настройка
 
@@ -142,7 +149,8 @@ data/source/homeassistant/HomeAssistantApiClient.kt  listStates, getState, toggl
 - **Выбор датчика в два шага.** Сначала величина (группировка по `device_class` и единице измерения, например «Температура · °C»), затем датчик с поиском. Список берётся из `sensor.*` и `binary_sensor.*`.
 - **Подпись**, до 40 символов. По умолчанию — имя датчика из Home Assistant.
 - **Знаков после запятой** 0–6, по умолчанию 1. **Показывать единицу** — переключатель.
-- **Цвет подписи и цвет показания** — 9 вариантов из палитры референса.
+- **Цвет фона виджета** — по умолчанию чёрный. Палитра: чёрный, тёмно-серый, тёмно-синий, тёмно-зелёный, бордовый, белый.
+- **Цвет подписи и цвет показания** — 9 вариантов из палитры референса, задаются отдельно для каждого датчика. При светлом фоне их нужно поменять вручную: по умолчанию они светлые.
 - **Размер показаний** 14–28 sp (по умолчанию 22), **размер подписей** 8–18 sp (по умолчанию 12).
 - Минимум один датчик. Датчик, которого больше нет в Home Assistant, при загрузке списка убирается из настроек.
 
@@ -170,19 +178,19 @@ data/source/homeassistant/HomeAssistantApiClient.kt  listStates, getState, toggl
 ### Хранение
 
 SharedPreferences `sensor_widgets`:
-- `widget_ids`, `w{id}.count`, `w{id}.e{i}` (entity_id), `w{id}.n{i}` (подпись), `w{id}.d{i}` (знаки), `w{id}.u{i}` (единица), `w{id}.lc{i}`, `w{id}.vc{i}` (цвета), `w{id}.vs`, `w{id}.ls` (размеры), `w{id}.last` (время последнего успеха);
+- `widget_ids`, `w{id}.count`, `w{id}.e{i}` (entity_id), `w{id}.n{i}` (подпись), `w{id}.d{i}` (знаки), `w{id}.u{i}` (единица), `w{id}.lc{i}`, `w{id}.vc{i}` (цвета), `w{id}.vs`, `w{id}.ls` (размеры), `w{id}.bg` (цвет фона, по умолчанию чёрный), `w{id}.last` (время последнего успеха);
 - кеш значений `cache.{entity_id}.{state|name|unit|class}`.
 
 Секретов нет: токены берутся из `ConnectionAccess` при каждом запросе.
 
 ### Файлы
 
-- `widget/sensor/SensorWidgetProvider.kt`, `SensorWidgetConfigActivity.kt`, `SensorWidgetConfigStore.kt`, `SensorWidgetFormatting.kt`, `SensorWidgetRenderer.kt`, `SensorWidgetUpdater.kt`, `SensorWorkScheduler.kt`, `SensorHistoryActivity.kt`, `HomeAssistantHistoryChartData.kt`, `SensorNavigation.kt`.
+- `widget/sensor/SensorWidgetProvider.kt`, `SensorWidgetConfigActivity.kt`, `SensorWidgetConfigStore.kt`, `SensorWidgetFormatting.kt`, `SensorWidgetRenderer.kt`, `SensorWidgetBitmaps.kt`, `SensorWidgetUpdater.kt`, `SensorWorkScheduler.kt`, `SensorHistoryActivity.kt`, `HomeAssistantHistoryChartData.kt`, `SensorNavigation.kt`.
 - `data/history/WeatherChartData.kt`.
 - `data/source/homeassistant/HomeAssistantApiClient.kt`: `EntityState` (с `unit`, `deviceClass`, `title`), `loadHistory`, `HomeAssistantHistoryState`.
 - Ресурсы: `widget_sensor_three.xml`, `sensor_widget_info.xml`, `ic_widget_settings.xml`, `ic_widget_refresh.xml`, строки `sensor_*`, стиль `Theme.HomeAssistantClient.WidgetDialog`.
 
 ### Проверка
 
-- JVM-тесты (не запускались): `HomeAssistantHistoryChartDataTest` (из референса), `SensorWidgetFormattingTest`, `HistoryAndUnitsTest`.
-- На устройстве: добавить виджет, выбрать три датчика разных величин, проверить порядок, подписи, знаки и цвета; тап по строке открывает график; переключить периоды; выключить сеть и убедиться, что показывается «Нет связи», а дата не меняется.
+- JVM-тесты (не запускались): `HomeAssistantHistoryChartDataTest` (из референса), `SensorWidgetFormattingTest`, `HistoryAndUnitsTest`, `SensorWidgetBitmapsTest` (цвет фона и текста).
+- На устройстве: добавить виджет (фон по умолчанию чёрный), выбрать три датчика разных величин, проверить порядок, подписи, знаки и цвета; сменить фон на белый и проверить читаемость иконок и времени; тап по строке открывает график; панель выбранной точки на графике полупрозрачная, как панель мин/макс; переключить периоды; выключить сеть и убедиться, что показывается «Нет связи», а дата не меняется.

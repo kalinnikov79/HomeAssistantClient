@@ -148,6 +148,9 @@ private fun SensorConfigScreen(
     var labelTextSizeSp by remember {
         mutableStateOf(existing?.labelTextSizeSp ?: SensorWidgetConfigStore.DEFAULT_LABEL_TEXT_SIZE_SP)
     }
+    var backgroundColor by remember {
+        mutableStateOf(existing?.backgroundColor ?: SensorWidgetConfigStore.DEFAULT_BACKGROUND_COLOR)
+    }
     var picker by remember { mutableStateOf<PickerState?>(null) }
 
     LaunchedEffect(reloadCount) {
@@ -258,6 +261,13 @@ private fun SensorConfigScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+            ColorRow(
+                title = "Цвет фона виджета",
+                selected = backgroundColor,
+                options = BACKGROUND_COLOR_OPTIONS,
+                onSelected = { backgroundColor = it },
+            )
+            Spacer(Modifier.height(8.dp))
             SizeSlider(
                 title = "Размер показаний",
                 value = valueTextSizeSp,
@@ -287,6 +297,7 @@ private fun SensorConfigScreen(
                                 sensors = sensors,
                                 valueTextSizeSp = valueTextSizeSp,
                                 labelTextSizeSp = labelTextSizeSp,
+                                backgroundColor = backgroundColor,
                             ),
                         )
                     },
@@ -552,8 +563,23 @@ private val COLOR_OPTIONS = listOf(
     ColorOption("Серый", -5194043),
 )
 
+/** Палитра фона: тёмные варианты для светлого текста, и белый для светлой темы. */
+private val BACKGROUND_COLOR_OPTIONS = listOf(
+    ColorOption("Чёрный", 0xFF000000.toInt()),
+    ColorOption("Тёмно-серый", 0xFF1E1E1E.toInt()),
+    ColorOption("Тёмно-синий", 0xFF0B1F33.toInt()),
+    ColorOption("Тёмно-зелёный", 0xFF12301F.toInt()),
+    ColorOption("Бордовый", 0xFF3A1116.toInt()),
+    ColorOption("Белый", 0xFFFFFFFF.toInt()),
+)
+
 @Composable
-private fun ColorRow(title: String, selected: Int, onSelected: (Int) -> Unit) {
+private fun ColorRow(
+    title: String,
+    selected: Int,
+    options: List<ColorOption> = COLOR_OPTIONS,
+    onSelected: (Int) -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(title, style = MaterialTheme.typography.bodySmall)
         Row(
@@ -561,7 +587,7 @@ private fun ColorRow(title: String, selected: Int, onSelected: (Int) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            COLOR_OPTIONS.forEach { option ->
+            options.forEach { option ->
                 val isSelected = selected == option.color
                 Box(
                     modifier = Modifier

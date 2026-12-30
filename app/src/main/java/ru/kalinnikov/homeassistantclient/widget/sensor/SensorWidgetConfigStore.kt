@@ -20,6 +20,7 @@ data class SensorWidgetConfig(
     val sensors: List<SensorItem>,
     val valueTextSizeSp: Int = SensorWidgetConfigStore.DEFAULT_VALUE_TEXT_SIZE_SP,
     val labelTextSizeSp: Int = SensorWidgetConfigStore.DEFAULT_LABEL_TEXT_SIZE_SP,
+    val backgroundColor: Int = SensorWidgetConfigStore.DEFAULT_BACKGROUND_COLOR,
     val lastUpdatedMillis: Long? = null,
 )
 
@@ -57,6 +58,7 @@ class SensorWidgetConfigStore(context: Context) {
                 .coerceIn(MIN_VALUE_TEXT_SIZE_SP, MAX_VALUE_TEXT_SIZE_SP),
             labelTextSizeSp = prefs.getInt(slot(widgetId, "ls"), DEFAULT_LABEL_TEXT_SIZE_SP)
                 .coerceIn(MIN_LABEL_TEXT_SIZE_SP, MAX_LABEL_TEXT_SIZE_SP),
+            backgroundColor = prefs.getInt(slot(widgetId, "bg"), DEFAULT_BACKGROUND_COLOR),
             lastUpdatedMillis = prefs.getLong(slot(widgetId, "last"), 0L).takeIf { it > 0L },
         )
     }
@@ -76,6 +78,7 @@ class SensorWidgetConfigStore(context: Context) {
             .putInt(slot(id, "count"), config.sensors.size)
             .putInt(slot(id, "vs"), config.valueTextSizeSp.coerceIn(MIN_VALUE_TEXT_SIZE_SP, MAX_VALUE_TEXT_SIZE_SP))
             .putInt(slot(id, "ls"), config.labelTextSizeSp.coerceIn(MIN_LABEL_TEXT_SIZE_SP, MAX_LABEL_TEXT_SIZE_SP))
+            .putInt(slot(id, "bg"), config.backgroundColor)
         for (index in 0 until MAX_SENSORS) {
             val sensor = config.sensors.getOrNull(index)
             if (sensor == null) {
@@ -99,7 +102,7 @@ class SensorWidgetConfigStore(context: Context) {
     fun delete(widgetId: Int) {
         val ids = allIds().filter { it != widgetId }.map { it.toString() }.toSet()
         val editor = prefs.edit().putStringSet(KEY_IDS, ids)
-        for (field in listOf("count", "vs", "ls", "last")) editor.remove(slot(widgetId, field))
+        for (field in listOf("count", "vs", "ls", "bg", "last")) editor.remove(slot(widgetId, field))
         for (index in 0 until MAX_SENSORS) removeSensorSlots(editor, widgetId, index)
         editor.apply()
     }
@@ -156,6 +159,7 @@ class SensorWidgetConfigStore(context: Context) {
         const val MAX_LABEL_TEXT_SIZE_SP = 18
         const val DEFAULT_LABEL_TEXT_SIZE_SP = 12
         const val DEFAULT_LABEL_TEXT_COLOR = -5260345 // #FFAFBBC7
+        const val DEFAULT_BACKGROUND_COLOR = -16777216 // #FF000000, чёрный
         const val DEFAULT_VALUE_TEXT_COLOR = -1379590 // #FFEAF2FA
         private const val PREFS = "sensor_widgets"
         private const val KEY_IDS = "widget_ids"

@@ -31,6 +31,21 @@ object SensorWidgetRenderer {
         val config = store.load(widgetId)
         val views = RemoteViews(context.packageName, R.layout.widget_sensor_three)
 
+        // Фон и цвета элементов: фон рисуется растром, иконки и служебный текст подбираются под фон.
+        val background = config?.backgroundColor ?: SensorWidgetConfigStore.DEFAULT_BACKGROUND_COLOR
+        val primaryColor = SensorWidgetBitmaps.primaryTextColor(background)
+        views.setImageViewBitmap(R.id.widget_background_image, SensorWidgetBitmaps.roundedBackground(background))
+        views.setImageViewBitmap(
+            R.id.widget_settings_button,
+            SensorWidgetBitmaps.icon(context, R.drawable.ic_widget_settings, primaryColor),
+        )
+        views.setImageViewBitmap(
+            R.id.widget_refresh_button,
+            SensorWidgetBitmaps.icon(context, R.drawable.ic_widget_refresh, primaryColor),
+        )
+        views.setTextColor(R.id.widget_status, primaryColor)
+        views.setTextColor(R.id.widget_last_updated, SensorWidgetBitmaps.secondaryTextColor(background))
+
         // Если виджет не настроен, вместо строк показываем подсказку; при ошибке связи — текст ошибки.
         val status = if (config == null) context.getString(R.string.sensor_setup_required) else errorStatus
         val sensors = if (status == null) config?.sensors.orEmpty() else emptyList()

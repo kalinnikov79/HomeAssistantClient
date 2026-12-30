@@ -48,6 +48,7 @@ app/src/main/java/ru/kalinnikov/homeassistantclient/
       SensorWidgetConfigStore.kt       #   настройки и кеш значений (SharedPreferences sensor_widgets)
       SensorWidgetFormatting.kt        #   категории величин, форматирование значений
       SensorWidgetRenderer.kt          #   RemoteViews, строки, тап по строке открывает график
+      SensorWidgetBitmaps.kt           #   растровый фон со скруглением и окрашенные иконки, цвета текста
       SensorWidgetUpdater.kt           #   один GET /api/states на все виджеты
       SensorWorkScheduler.kt           #   WorkManager, периодика 15 минут
       SensorHistoryActivity.kt         #   диалог с графиком (перенесён из референса)

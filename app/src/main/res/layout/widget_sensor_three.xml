@@ -1,155 +1,169 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Виджет датчиков 2x1: фон рисуется растром нужного цвета (см. SensorWidgetBitmaps), поверх — содержимое. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:paddingStart="8dp"
-    android:paddingTop="2dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="2dp">
+    android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/widget_status"
+    <ImageView
+        android:id="@+id/widget_background_image"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:maxLines="2"
-        android:padding="4dp"
-        android:text="@string/sensor_setup_required"
-        android:textColor="#CAD4DF"
-        android:textSize="12sp"
-        android:visibility="visible" />
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
 
     <LinearLayout
-        android:id="@+id/widget_sensor_group_1"
+        android:id="@+id/widget_content"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
+        android:orientation="vertical"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="2dp">
 
         <TextView
-            android:id="@+id/widget_sensor_name_1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:id="@+id/widget_status"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#AFBBC7"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/widget_sensor_value_1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#EAF2FA"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/widget_sensor_group_2"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/widget_sensor_name_2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#AFBBC7"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/widget_sensor_value_2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#EAF2FA"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/widget_sensor_group_3"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/widget_sensor_name_3"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#AFBBC7"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/widget_sensor_value_3"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#EAF2FA"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/widget_footer"
-        android:layout_width="match_parent"
-        android:layout_height="24dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/widget_settings_button"
-            android:layout_width="28dp"
-            android:layout_height="24dp"
-            android:contentDescription="@string/sensor_open_settings"
-            android:padding="0dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_widget_settings" />
-
-        <TextView
-            android:id="@+id/widget_last_updated"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:ellipsize="end"
             android:gravity="center"
-            android:maxLines="1"
-            android:text="@string/sensor_last_updated_unknown"
-            android:textColor="#AFBBC7"
-            android:textSize="15sp" />
+            android:maxLines="2"
+            android:padding="4dp"
+            android:text="@string/sensor_setup_required"
+            android:textColor="#CAD4DF"
+            android:textSize="12sp"
+            android:visibility="visible" />
 
-        <ImageView
-            android:id="@+id/widget_refresh_button"
-            android:layout_width="28dp"
+        <LinearLayout
+            android:id="@+id/widget_sensor_group_1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_sensor_name_1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#AFBBC7"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_sensor_value_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#EAF2FA"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_sensor_group_2"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_sensor_name_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#AFBBC7"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_sensor_value_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#EAF2FA"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_sensor_group_3"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_sensor_name_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#AFBBC7"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_sensor_value_3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#EAF2FA"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_footer"
+            android:layout_width="match_parent"
             android:layout_height="24dp"
-            android:contentDescription="@string/sensor_force_refresh"
-            android:padding="0dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_widget_refresh" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_settings_button"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@string/sensor_open_settings"
+                android:padding="0dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_settings" />
+
+            <TextView
+                android:id="@+id/widget_last_updated"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/sensor_last_updated_unknown"
+                android:textColor="#AFBBC7"
+                android:textSize="15sp" />
+
+            <ImageView
+                android:id="@+id/widget_refresh_button"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@string/sensor_force_refresh"
+                android:padding="0dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_refresh" />
+        </LinearLayout>
+
     </LinearLayout>
 
-</LinearLayout>
+</FrameLayout>
