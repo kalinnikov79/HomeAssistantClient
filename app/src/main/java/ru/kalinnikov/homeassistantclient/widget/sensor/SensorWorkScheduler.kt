@@ -1,24 +1,37 @@
 package ru.kalinnikov.homeassistantclient.widget.sensor
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
-/** Периодический запрос состояний для всех виджетов датчиков. */
+/**
+ * Запрос состояний для виджетов датчиков: периодический (все виджеты) и одноразовый
+ * (по кнопке обновления или по устаревшим данным, только указанные виджеты).
+ */
 class SensorStateWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        SensorWidgetUpdater.refresh(applicationContext, SensorWidgetConfigStore(applicationContext).allIds())
+        val requested = inputData.getIntArray(KEY_WIDGET_IDS)?.toList()
+        val ids = requested ?: SensorWidgetConfigStore(applicationContext).allIds().toList()
+        SensorWidgetUpdater.refresh(applicationContext, ids)
         Result.success()
+    }
+
+    companion object {
+        const val KEY_WIDGET_IDS = "widget_ids"
     }
 }
 
@@ -35,6 +48,24 @@ object SensorWorkScheduler {
         val request = PeriodicWorkRequestBuilder<SensorStateWorker>(PERIOD_MINUTES, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    /**
+     * Одноразовый запрос для указанных виджетов. Выполняется через WorkManager, а не в приёмнике
+     * broadcast: задача не зависит от времени жизни приёмника и повторяется при сбое.
+     * Повторное нажатие заменяет незавершённый запрос для тех же виджетов.
+     */
+    fun refreshNow(context: Context, widgetIds: Collection<Int>) {
+        val ids = widgetIds.distinct().filter { it != AppWidgetManager.INVALID_APPWIDGET_ID }.sorted()
+        if (ids.isEmpty()) return
+        val request = OneTimeWorkRequestBuilder<SensorStateWorker>()
+            .setInputData(workDataOf(SensorStateWorker.KEY_WIDGET_IDS to ids.toIntArray()))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "sensor_widget_refresh_${ids.joinToString("_")}",
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
     }
 
     /** Остановить, когда не осталось ни одного виджета датчиков. */

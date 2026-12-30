@@ -9,7 +9,7 @@ import android.content.Intent
  * Виджет «Датчики Home Assistant» 2x1: до трёх показаний.
  *
  * Запрос состояний делается при показе виджета, если данные старше [STALE_AFTER_MILLIS],
- * по кнопке обновления и по расписанию (см. [SensorWorkScheduler]).
+ * по кнопке обновления и по расписанию. Все запросы идут через WorkManager (см. [SensorWorkScheduler]).
  */
 class SensorWidgetProvider : AppWidgetProvider() {
 
@@ -27,7 +27,7 @@ class SensorWidgetProvider : AppWidgetProvider() {
             val last = config.lastUpdatedMillis
             if (last == null || now - last >= STALE_AFTER_MILLIS) stale += widgetId
         }
-        if (stale.isNotEmpty()) SensorWidgetUpdater.refreshAsync(context, stale)
+        if (stale.isNotEmpty()) SensorWorkScheduler.refreshNow(context, stale)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -35,9 +35,8 @@ class SensorWidgetProvider : AppWidgetProvider() {
         if (intent.action != ACTION_REFRESH) return
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
-        // goAsync: сеть идёт после выхода из onReceive, поэтому задержим завершение broadcast.
-        val pending = goAsync()
-        SensorWidgetUpdater.refreshAsync(context, listOf(widgetId)) { pending.finish() }
+        // Запрос ставится в WorkManager и не держит приёмник broadcast открытым.
+        SensorWorkScheduler.refreshNow(context, listOf(widgetId))
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
