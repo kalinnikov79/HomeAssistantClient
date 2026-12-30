@@ -5,4 +5,15 @@
       (см. ui/theme/Theme.kt), поэтому здесь достаточно темы платформы без ActionBar.
     -->
     <style name="Theme.HomeAssistantClient" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Окно истории датчика: плавающее, затемняет фон, закрывается по нажатию снаружи. -->
+    <style name="Theme.HomeAssistantClient.WidgetDialog" parent="Theme.HomeAssistantClient">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowMinWidthMajor">94%</item>
+        <item name="android:windowMinWidthMinor">94%</item>
+    </style>
 </resources>

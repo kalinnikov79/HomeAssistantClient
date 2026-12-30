@@ -123,3 +123,66 @@ data/source/homeassistant/HomeAssistantApiClient.kt  listStates, getState, toggl
 5. Удалить все виджеты: фоновая задача отменяется (в настройках WorkManager не остаётся записей).
 
 Сборка и тесты в песочнице не запускались: JDK и Android SDK здесь нет. Результат записывается в журнал после первого прогона на устройстве.
+
+## Датчики
+
+Виджет показывает до трёх показаний датчиков Home Assistant и открывает график по нажатию на строку. Перенесён из референса `ha-sensor-widget.zip` и приведён к стилю проекта. Статус: код написан, не скомпилирован и не проверен на устройстве.
+
+| Вариант | Провайдер (класс) | Ячейка | Файл описания |
+| --- | --- | --- | --- |
+| Датчики | `SensorWidgetProvider` | 2x1 | `res/xml/sensor_widget_info.xml` |
+
+Разметка: `res/layout/widget_sensor_three.xml` (три строки `widget_sensor_group_1..3`, название и значение в каждой, строка статуса, время обновления, кнопки «Настроить» и «Обновить»).
+
+### Настройка
+
+`SensorWidgetConfigActivity` (Compose, Material 3) открывается при добавлении и по кнопке настройки:
+
+- **Датчики: до трёх.** Порядок задаётся стрелками ↑/↓ и определяет порядок строк.
+- **Выбор датчика в два шага.** Сначала величина (группировка по `device_class` и единице измерения, например «Температура · °C»), затем датчик с поиском. Список берётся из `sensor.*` и `binary_sensor.*`.
+- **Подпись**, до 40 символов. По умолчанию — имя датчика из Home Assistant.
+- **Знаков после запятой** 0–6, по умолчанию 1. **Показывать единицу** — переключатель.
+- **Цвет подписи и цвет показания** — 9 вариантов из палитры референса.
+- **Размер показаний** 14–28 sp (по умолчанию 22), **размер подписей** 8–18 sp (по умолчанию 12).
+- Минимум один датчик. Датчик, которого больше нет в Home Assistant, при загрузке списка убирается из настроек.
+
+Интервал обновления в настройках не выбирается: он фиксирован (15 минут, см. ниже). Это решение заменяет 5-минутный alarm референса.
+
+### Обновление
+
+- Один запрос `GET /api/states` обновляет все виджеты датчиков (`SensorWidgetUpdater`). Ошибка связи выводит «Нет связи с Home Assistant», дата последнего успешного обновления не меняется.
+- Периодика — WorkManager (`SensorStateWorker`), каждые 15 минут, имя `sensor_widget_periodic`, политика KEEP (`SensorWorkScheduler`).
+- При показе виджета на экране запрос делается, если данные старше 15 минут.
+- После создания и сохранения настроек — принудительный запрос.
+- Кнопка «Обновить» делает запрос вручную (`ACTION_REFRESH`, `goAsync`).
+- Отсутствующий датчик показывает «Нет данных».
+
+### Нажатие и график
+
+Тап по строке открывает `SensorHistoryActivity` (диалог, 94% ширины и 76% высоты, затемнение 0.55). Внутри:
+
+- периоды: сутки, неделя, месяц, год (`WeatherChartPeriod`: 24 ч, 7 д, 30 д, 365 д), переход назад и вперёд по времени;
+- числовые датчики: до 800 точек, минимум, максимум и среднее; для года — тренд (`buildWeatherTrendSegments`);
+- текстовые датчики: до 7 категорий состояний и «Другие состояния».
+
+Код графика (`HomeAssistantHistoryChartData.kt`, `WeatherChartData.kt`, `SensorHistoryActivity.kt`) перенесён из референса без изменения логики. Шапка диалога и загрузка истории написаны под наш клиент (`loadHistory`).
+
+### Хранение
+
+SharedPreferences `sensor_widgets`:
+- `widget_ids`, `w{id}.count`, `w{id}.e{i}` (entity_id), `w{id}.n{i}` (подпись), `w{id}.d{i}` (знаки), `w{id}.u{i}` (единица), `w{id}.lc{i}`, `w{id}.vc{i}` (цвета), `w{id}.vs`, `w{id}.ls` (размеры), `w{id}.last` (время последнего успеха);
+- кеш значений `cache.{entity_id}.{state|name|unit|class}`.
+
+Секретов нет: токены берутся из `ConnectionAccess` при каждом запросе.
+
+### Файлы
+
+- `widget/sensor/SensorWidgetProvider.kt`, `SensorWidgetConfigActivity.kt`, `SensorWidgetConfigStore.kt`, `SensorWidgetFormatting.kt`, `SensorWidgetRenderer.kt`, `SensorWidgetUpdater.kt`, `SensorWorkScheduler.kt`, `SensorHistoryActivity.kt`, `HomeAssistantHistoryChartData.kt`, `SensorNavigation.kt`.
+- `data/history/WeatherChartData.kt`.
+- `data/source/homeassistant/HomeAssistantApiClient.kt`: `EntityState` (с `unit`, `deviceClass`, `title`), `loadHistory`, `HomeAssistantHistoryState`.
+- Ресурсы: `widget_sensor_three.xml`, `sensor_widget_info.xml`, `ic_widget_settings.xml`, `ic_widget_refresh.xml`, строки `sensor_*`, стиль `Theme.HomeAssistantClient.WidgetDialog`.
+
+### Проверка
+
+- JVM-тесты (не запускались): `HomeAssistantHistoryChartDataTest` (из референса), `SensorWidgetFormattingTest`, `HistoryAndUnitsTest`.
+- На устройстве: добавить виджет, выбрать три датчика разных величин, проверить порядок, подписи, знаки и цвета; тап по строке открывает график; переключить периоды; выключить сеть и убедиться, что показывается «Нет связи», а дата не меняется.

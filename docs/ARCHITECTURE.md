@@ -32,6 +32,8 @@ app/src/main/java/ru/kalinnikov/homeassistantclient/
     ConnectionTester.kt                #   AuthMode, запрос и результат проверки, оркестрация
     ConnectionFailure.kt               #   FailureKind, ConnectionException, разбор HTTP-статусов
     HaJson.kt                          #   разбор JSON через Moshi, экранирование строк
+  data/history/
+    WeatherChartData.kt                #   периоды и тренд графика (перенесён без изменений)
   widget/                              # виджеты-выключатели (см. docs/WIDGET.md)
     WidgetLogic.kt                     #   чистая логика: интервалы, домены, число клавиш
     WidgetConfigStore.kt               #   настройки виджетов и кеш состояний (SharedPreferences)
@@ -40,6 +42,17 @@ app/src/main/java/ru/kalinnikov/homeassistantclient/
     SwitchToggleReceiver.kt            #   нажатие: homeassistant.toggle и обновление
     SwitchStateWorker.kt               #   фоновая проверка (WorkManager, шаг 15 минут)
     SwitchWidgetConfigActivity.kt      #   окно настройки при добавлении виджета
+    sensor/                            # виджет датчиков с графиками (см. docs/WIDGET.md, раздел «Датчики»)
+      SensorWidgetProvider.kt          #   провайдер 2x1, ACTION_REFRESH, очистка при удалении
+      SensorWidgetConfigActivity.kt    #   окно настройки (Compose): до 3 датчиков, цвета, размеры
+      SensorWidgetConfigStore.kt       #   настройки и кеш значений (SharedPreferences sensor_widgets)
+      SensorWidgetFormatting.kt        #   категории величин, форматирование значений
+      SensorWidgetRenderer.kt          #   RemoteViews, строки, тап по строке открывает график
+      SensorWidgetUpdater.kt           #   один GET /api/states на все виджеты
+      SensorWorkScheduler.kt           #   WorkManager, периодика 15 минут
+      SensorHistoryActivity.kt         #   диалог с графиком (перенесён из референса)
+      HomeAssistantHistoryChartData.kt #   построение данных графика (перенесён без изменений)
+      SensorNavigation.kt              #   навигация из виджета в график
 app/src/test/java/...                  # JVM unit-тесты
 docs/                                  # документация
 ```

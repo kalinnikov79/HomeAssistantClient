@@ -1,0 +1,153 @@
+package ru.kalinnikov.homeassistantclient.widget.sensor
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.text.format.DateFormat
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.source.homeassistant.EntityState
+import java.util.Date
+
+/**
+ * Собирает RemoteViews виджета датчиков по настройкам и кешу значений.
+ *
+ * Нажатие на строку открывает историю датчика. Нажатие на остальной виджет и кнопка
+ * обновления запрашивают данные. Шестерёнка открывает окно настройки.
+ * Если виджет не настроен, нажатие на него открывает настройку.
+ */
+object SensorWidgetRenderer {
+
+    fun render(context: Context, manager: AppWidgetManager, widgetId: Int, errorStatus: String? = null) {
+        manager.updateAppWidget(widgetId, createViews(context, widgetId, errorStatus))
+    }
+
+    private fun createViews(context: Context, widgetId: Int, errorStatus: String?): RemoteViews {
+        val store = SensorWidgetConfigStore(context)
+        val config = store.load(widgetId)
+        val views = RemoteViews(context.packageName, R.layout.widget_sensor_three)
+
+        // Если виджет не настроен, вместо строк показываем подсказку; при ошибке связи — текст ошибки.
+        val status = if (config == null) context.getString(R.string.sensor_setup_required) else errorStatus
+        val sensors = if (status == null) config?.sensors.orEmpty() else emptyList()
+
+        ROWS.forEachIndexed { index, row ->
+            val sensor = sensors.getOrNull(index)
+            views.setViewVisibility(row.groupId, if (sensor == null) View.GONE else View.VISIBLE)
+            if (sensor != null && config != null) {
+                val entity = store.cachedEntity(sensor.entityId)
+                views.setTextViewTextSize(
+                    row.valueId,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    config.valueTextSizeSp.toFloat(),
+                )
+                views.setTextViewTextSize(
+                    row.nameId,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    config.labelTextSizeSp.toFloat(),
+                )
+                views.setTextColor(row.nameId, sensor.labelTextColor)
+                views.setTextColor(row.valueId, sensor.valueTextColor)
+                views.setTextViewText(row.nameId, sensor.shownName(entity))
+                views.setTextViewText(
+                    row.valueId,
+                    if (entity == null) {
+                        context.getString(R.string.sensor_entity_unavailable)
+                    } else {
+                        sensor.formatValue(entity)
+                    },
+                )
+                views.setOnClickPendingIntent(
+                    row.groupId,
+                    historyPendingIntent(context, widgetId, index, sensor, entity),
+                )
+            }
+        }
+
+        views.setViewVisibility(R.id.widget_status, if (status == null) View.GONE else View.VISIBLE)
+        if (status != null) views.setTextViewText(R.id.widget_status, status)
+
+        val lastUpdatedText = config?.lastUpdatedMillis?.let { timestamp ->
+            DateFormat.getTimeFormat(context).format(Date(timestamp))
+        } ?: context.getString(R.string.sensor_last_updated_unknown)
+        views.setTextViewText(R.id.widget_last_updated, lastUpdatedText)
+        views.setContentDescription(
+            R.id.widget_last_updated,
+            context.getString(R.string.sensor_last_updated_accessibility, lastUpdatedText),
+        )
+
+        val configureIntent = configurePendingIntent(context, widgetId)
+        views.setOnClickPendingIntent(R.id.widget_settings_button, configureIntent)
+        views.setOnClickPendingIntent(R.id.widget_refresh_button, refreshPendingIntent(context, widgetId))
+
+        if (config == null) {
+            views.setOnClickPendingIntent(R.id.widget_root, configureIntent)
+            views.setContentDescription(R.id.widget_root, context.getString(R.string.sensor_setup_required))
+        } else {
+            views.setOnClickPendingIntent(R.id.widget_root, refreshPendingIntent(context, widgetId))
+            views.setContentDescription(R.id.widget_root, context.getString(R.string.sensor_refresh_description))
+        }
+        return views
+    }
+
+    private fun historyPendingIntent(
+        context: Context,
+        widgetId: Int,
+        index: Int,
+        sensor: SensorItem,
+        entity: EntityState?,
+    ): PendingIntent {
+        val intent = Intent(context, SensorHistoryActivity::class.java).apply {
+            putExtra(SensorHistoryActivity.EXTRA_ENTITY_ID, sensor.entityId)
+            putExtra(SensorHistoryActivity.EXTRA_TITLE, sensor.shownName(entity))
+            putExtra(SensorHistoryActivity.EXTRA_DECIMAL_PLACES, sensor.decimalPlaces)
+            putExtra(SensorHistoryActivity.EXTRA_IS_TEMPERATURE, entity?.isTemperatureMeasurement() == true)
+            // Уникальный data отличает PendingIntent каждой строки.
+            data = Uri.parse("hasensorwidget://history/$widgetId/$index")
+        }
+        return PendingIntent.getActivity(
+            context,
+            widgetId * 10 + index + 1,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun configurePendingIntent(context: Context, widgetId: Int): PendingIntent {
+        val intent = Intent(context, SensorWidgetConfigActivity::class.java).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return PendingIntent.getActivity(
+            context,
+            widgetId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun refreshPendingIntent(context: Context, widgetId: Int): PendingIntent {
+        val intent = Intent(context, SensorWidgetProvider::class.java).apply {
+            action = SensorWidgetProvider.ACTION_REFRESH
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            widgetId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private class RowIds(val groupId: Int, val nameId: Int, val valueId: Int)
+
+    private val ROWS = listOf(
+        RowIds(R.id.widget_sensor_group_1, R.id.widget_sensor_name_1, R.id.widget_sensor_value_1),
+        RowIds(R.id.widget_sensor_group_2, R.id.widget_sensor_name_2, R.id.widget_sensor_value_2),
+        RowIds(R.id.widget_sensor_group_3, R.id.widget_sensor_name_3, R.id.widget_sensor_value_3),
+    )
+}

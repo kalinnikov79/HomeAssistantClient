@@ -20,4 +20,17 @@
     <string name="widget_not_configured">Настройте виджет</string>
     <string name="widget_switch_description">Выключатель</string>
     <string name="widget_config_title">Настройка выключателя</string>
+
+    <!-- Виджет датчиков Home Assistant (до трёх показаний) -->
+    <string name="sensor_widget_label">Датчики Home Assistant</string>
+    <string name="sensor_widget_description">Текущие показания до трёх датчиков Home Assistant</string>
+    <string name="sensor_config_title">Датчики Home Assistant</string>
+    <string name="sensor_setup_required">Нажмите, чтобы выбрать датчики</string>
+    <string name="sensor_connection_error">Нет связи с Home Assistant</string>
+    <string name="sensor_entity_unavailable">Нет данных</string>
+    <string name="sensor_refresh_description">Нажмите, чтобы обновить показания</string>
+    <string name="sensor_open_settings">Настроить виджет</string>
+    <string name="sensor_force_refresh">Обновить сейчас</string>
+    <string name="sensor_last_updated_unknown">—</string>
+    <string name="sensor_last_updated_accessibility">Последнее обновление: %1$s</string>
 </resources>

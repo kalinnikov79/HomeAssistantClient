@@ -134,3 +134,13 @@
 2. ~~Модели, валидация URL, TLS, авторизация, `ConnectionTester`~~ — сделано, с unit-тестами.
 3. ~~Экран настроек~~ — сделано.
 4. Первая сборка и тесты на машине пользователя (JDK 17 + Android SDK 35); исправление найденных ошибок.
+
+### Виджет датчиков с графиками (коммит: «feat(sensor): виджет датчиков 2x1 с графиками»)
+- Задача: виджет 2x1 для до трёх параметров Home Assistant, тап по строке открывает график. Настройки — как в `ha-sensor-widget.zip`, в стиле проекта.
+- Перенесено из референса без изменения логики: `data/history/WeatherChartData.kt`, `widget/sensor/HomeAssistantHistoryChartData.kt`, `widget/sensor/SensorNavigation.kt`, тело диалога и график `SensorHistoryActivity.kt`, форматирование и категории величин (`SensorWidgetFormatting.kt`).
+- Написано для нашего проекта: шапка и загрузка диалога (через `ConnectionAccess` и `HomeAssistantApiClient.loadHistory`), хранилище `sensor_widgets`, окно настройки на Compose, провайдер, обновление через один `GET /api/states`, WorkManager вместо alarm.
+- Решения: до 3 датчиков; интервал фиксированный 15 минут (в настройках не выбирается), отказ от 5-минутного alarm референса; при показе виджета запрос, если данные старше 15 минут.
+- Для `EntityState` добавлены `unit`, `deviceClass`, `title`; в разборе групп истории исправлен `orEmpty` (`?: emptyList()`).
+- Файл `ha-sensor-widget.zip` не менялся и в код не коммитился.
+- Проверка: сборка и тесты не запускались (нет JDK и SDK в песочнице). Запустить: `gradlew.bat clean :app:testDebugUnitTest :app:assembleDebug`.
+

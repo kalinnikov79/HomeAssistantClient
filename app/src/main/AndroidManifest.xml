@@ -44,6 +44,35 @@
             </intent-filter>
         </activity>
 
+        <!-- Виджет датчиков Home Assistant: до трёх показаний, история по нажатию на строку. -->
+        <activity
+            android:name=".widget.sensor.SensorWidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/sensor_config_title"
+            android:theme="@style/Theme.HomeAssistantClient"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".widget.sensor.SensorHistoryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.HomeAssistantClient.WidgetDialog" />
+
+        <receiver
+            android:name=".widget.sensor.SensorWidgetProvider"
+            android:exported="true"
+            android:label="@string/sensor_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sensor_widget_info" />
+        </receiver>
+
         <!-- Четыре варианта выключателя: по числу клавиш и размеру ячейки. -->
         <receiver
             android:name=".widget.OneKeyWidget1x1"
