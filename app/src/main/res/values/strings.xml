@@ -31,6 +31,7 @@
     <string name="sensor_refresh_description">Нажмите, чтобы обновить показания</string>
     <string name="sensor_open_settings">Настроить виджет</string>
     <string name="sensor_force_refresh">Обновить сейчас</string>
+    <string name="sensor_render_error">Ошибка отображения: %1$s</string>
     <string name="sensor_last_updated_unknown">—</string>
     <string name="sensor_last_updated_accessibility">Последнее обновление: %1$s</string>
 </resources>

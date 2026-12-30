@@ -26,6 +26,29 @@ object SensorWidgetRenderer {
         manager.updateAppWidget(widgetId, createViews(context, widgetId, errorStatus))
     }
 
+    /**
+     * Запасной вид, если обычная отрисовка упала: показывает тип ошибки в строке статуса.
+     * Не зависит от настроек виджета, поэтому сам почти не падает.
+     */
+    fun renderFailure(context: Context, manager: AppWidgetManager, widgetId: Int, error: Exception) {
+        try {
+            val views = RemoteViews(context.packageName, R.layout.widget_sensor_three)
+            ROWS.forEach { views.setViewVisibility(it.groupId, View.GONE) }
+            val details = error.message?.take(MAX_ERROR_DETAILS_LENGTH)?.takeIf { it.isNotBlank() }
+            val text = context.getString(
+                R.string.sensor_render_error,
+                listOfNotNull(error.javaClass.simpleName, details).joinToString(": "),
+            )
+            views.setViewVisibility(R.id.widget_status, View.VISIBLE)
+            views.setTextViewText(R.id.widget_status, text)
+            views.setOnClickPendingIntent(R.id.widget_settings_button, configurePendingIntent(context, widgetId))
+            views.setOnClickPendingIntent(R.id.widget_refresh_button, refreshPendingIntent(context, widgetId))
+            manager.updateAppWidget(widgetId, views)
+        } catch (ignored: Exception) {
+            // Если и запасной вид не собрался, оставляем прежнее изображение виджета.
+        }
+    }
+
     private fun createViews(context: Context, widgetId: Int, errorStatus: String?): RemoteViews {
         val store = SensorWidgetConfigStore(context)
         val config = store.load(widgetId)
@@ -157,6 +180,8 @@ object SensorWidgetRenderer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private const val MAX_ERROR_DETAILS_LENGTH = 80
 
     private class RowIds(val groupId: Int, val nameId: Int, val valueId: Int)
 

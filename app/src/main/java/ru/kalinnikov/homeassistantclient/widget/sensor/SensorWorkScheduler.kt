@@ -2,6 +2,7 @@ package ru.kalinnikov.homeassistantclient.widget.sensor
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -26,8 +27,14 @@ class SensorStateWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val requested = inputData.getIntArray(KEY_WIDGET_IDS)?.toList()
         val ids = requested ?: SensorWidgetConfigStore(applicationContext).allIds().toList()
-        SensorWidgetUpdater.refresh(applicationContext, ids)
-        Result.success()
+        try {
+            SensorWidgetUpdater.refresh(applicationContext, ids)
+            Result.success()
+        } catch (e: Exception) {
+            // WorkManager не показывает ошибки пользователю, поэтому пишем в журнал.
+            Log.e("SensorStateWorker", "Обновление датчиков не удалось", e)
+            Result.failure()
+        }
     }
 
     companion object {

@@ -2,6 +2,7 @@ package ru.kalinnikov.homeassistantclient.widget.sensor
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,8 @@ import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HttpUrlConnec
  * и когда данные устарели. Значения сохраняются в кеш, чтобы виджет мог показать их без сети.
  */
 object SensorWidgetUpdater {
+
+    private const val TAG = "SensorWidgetUpdater"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -61,7 +64,16 @@ object SensorWidgetUpdater {
             configs.forEach { store.setLastUpdated(it.widgetId, now) }
         }
 
+        // Каждый виджет отрисовывается отдельно: сбой одного не должен блокировать остальные.
+        // Сбой виджет показывает текстом ошибки, а не молча остаётся со старыми значениями.
         val manager = AppWidgetManager.getInstance(context)
-        configs.forEach { SensorWidgetRenderer.render(context, manager, it.widgetId, errorStatus) }
+        configs.forEach { config ->
+            try {
+                SensorWidgetRenderer.render(context, manager, config.widgetId, errorStatus)
+            } catch (e: Exception) {
+                Log.e(TAG, "Не удалось отрисовать виджет ${config.widgetId}", e)
+                SensorWidgetRenderer.renderFailure(context, manager, config.widgetId, e)
+            }
+        }
     }
 }
