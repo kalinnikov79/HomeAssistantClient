@@ -16,6 +16,7 @@ enum class AppLanguage(val tag: String, val endonym: String) {
     UKRAINIAN("uk", "Українська"),
     FRENCH("fr", "Français"),
     SPANISH("es", "Español"),
+    KAZAKH("kk", "Қазақша"),
 }
 
 /**

@@ -2,7 +2,7 @@
 
 Запуск из корня репозитория: python3 tools/i18n/generate_strings.py
 Правьте переводы только в strings_table.py, XML не редактируйте вручную.
-Колонки ROWS: ключ, ru, en, de, uk, fr, es.
+Колонки ROWS: ключ, ru, en, de, uk, fr, es, kk.
 """
 import os
 import sys
@@ -13,7 +13,7 @@ from strings_table import ROWS  # noqa: E402
 
 BASE = os.path.normpath(os.path.join(HERE, "..", "..", "app", "src", "main", "res"))
 # (папка ресурсов, индекс колонки в ROWS)
-LANGS = [("values", 2), ("values-ru", 1), ("values-de", 3), ("values-uk", 4), ("values-fr", 5), ("values-es", 6)]
+LANGS = [("values", 2), ("values-ru", 1), ("values-de", 3), ("values-uk", 4), ("values-fr", 5), ("values-es", 6), ("values-kk", 7)]
 
 
 def esc(s):
