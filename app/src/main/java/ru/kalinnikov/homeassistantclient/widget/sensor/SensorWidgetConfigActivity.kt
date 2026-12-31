@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -54,13 +56,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -69,6 +79,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -216,12 +228,11 @@ private fun SensorConfigScreen(
         }
         editing = null
     }
-    val moveSensor: (Int, Int) -> Unit = { index, delta ->
-        val target = index + delta
-        if (target in sensors.indices) {
+    val moveSensor: (Int, Int) -> Unit = { from, to ->
+        if (from in sensors.indices && to in sensors.indices && from != to) {
             sensors = sensors.toMutableList().apply {
-                val item = removeAt(index)
-                add(target, item)
+                val item = removeAt(from)
+                add(to, item)
             }
         }
     }
@@ -284,8 +295,7 @@ private fun SensorConfigScreen(
                 labelTextSizeSp = labelTextSizeSp,
                 onRetry = { reloadCount++ },
                 onAdd = openNew,
-                onMoveUp = { moveSensor(it, -1) },
-                onMoveDown = { moveSensor(it, 1) },
+                onMove = moveSensor,
                 onEdit = openEdit,
                 onBackgroundChange = { backgroundColor = it },
                 onValueSizeChange = { valueTextSizeSp = it },
@@ -358,8 +368,7 @@ private fun SensorListContent(
     labelTextSizeSp: Int,
     onRetry: () -> Unit,
     onAdd: () -> Unit,
-    onMoveUp: (Int) -> Unit,
-    onMoveDown: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
     onEdit: (Int) -> Unit,
     onBackgroundChange: (Int) -> Unit,
     onValueSizeChange: (Int) -> Unit,
@@ -373,7 +382,8 @@ private fun SensorListContent(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
-            "Выберите до $MAX_SENSORS датчиков. Строки виджета идут в том же порядке, что и здесь. " +
+            "Выберите до $MAX_SENSORS датчиков. Строки виджета идут в том же порядке, что и здесь: " +
+                "чтобы поменять порядок, перетащите полоски слева от датчика. " +
                 "Нажатие на строку в виджете открывает график.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -423,17 +433,12 @@ private fun SensorListContent(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        sensors.forEachIndexed { index, item ->
-            SensorCard(
-                index = index,
-                lastIndex = sensors.lastIndex,
-                item = item,
-                entity = entities.firstOrNull { it.entityId == item.entityId },
-                onMoveUp = { onMoveUp(index) },
-                onMoveDown = { onMoveDown(index) },
-                onEdit = { onEdit(index) },
-            )
-        }
+        ReorderableSensorCards(
+            sensors = sensors,
+            entities = entities,
+            onMove = onMove,
+            onEdit = onEdit,
+        )
         Button(
             onClick = onAdd,
             enabled = sensors.size < MAX_SENSORS && !loading && errorText == null && entities.isNotEmpty(),
@@ -478,45 +483,161 @@ private fun SensorListContent(
 }
 
 @Composable
+private fun ReorderableSensorCards(
+    sensors: List<SensorItem>,
+    entities: List<EntityState>,
+    onMove: (Int, Int) -> Unit,
+    onEdit: (Int) -> Unit,
+) {
+    val count = sensors.size
+    val currentCount by rememberUpdatedState(count)
+    val currentOnMove by rememberUpdatedState(onMove)
+    // Высота каждого слота (с отступами), измеряется после раскладки.
+    val heights = remember { mutableStateMapOf<Int, Int>() }
+    // Во время жеста порядок не меняется: карточка только смещается, остальные отъезжают.
+    var dragIndex by remember { mutableIntStateOf(-1) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val dropTarget = if (dragIndex >= 0) dropIndex(dragIndex, dragOffset, heights, count) else -1
+    val draggedHeight = if (dragIndex >= 0) heights[dragIndex] ?: 0 else 0
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        sensors.forEachIndexed { index, item ->
+            val isDragged = index == dragIndex
+            val shift = when {
+                dragIndex < 0 || isDragged -> 0
+                dropTarget > dragIndex && index in (dragIndex + 1)..dropTarget -> -draggedHeight
+                dropTarget < dragIndex && index in dropTarget until dragIndex -> draggedHeight
+                else -> 0
+            }
+            val actions = buildList {
+                if (index > 0) {
+                    add(CustomAccessibilityAction("Переместить выше") { onMove(index, index - 1); true })
+                }
+                if (index < count - 1) {
+                    add(CustomAccessibilityAction("Переместить ниже") { onMove(index, index + 1); true })
+                }
+            }
+            val dragModifier = Modifier.pointerInput(index) {
+                detectDragGestures(
+                    onDragStart = { dragIndex = index; dragOffset = 0f },
+                    onDragEnd = {
+                        val to = dropIndex(index, dragOffset, heights, currentCount)
+                        if (to != index) currentOnMove(index, to)
+                        dragIndex = -1
+                        dragOffset = 0f
+                    },
+                    onDragCancel = { dragIndex = -1; dragOffset = 0f },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragOffset += amount.y
+                    },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(if (isDragged) 1f else 0f)
+                    .offset { IntOffset(0, if (isDragged) dragOffset.roundToInt() else shift) }
+                    .onSizeChanged { heights[index] = it.height }
+                    .padding(vertical = 4.dp)
+                    .semantics { customActions = actions },
+            ) {
+                SensorCard(
+                    index = index,
+                    item = item,
+                    entity = entities.firstOrNull { it.entityId == item.entityId },
+                    dragModifier = dragModifier,
+                    onEdit = { onEdit(index) },
+                )
+            }
+        }
+    }
+}
+
+/** Куда попадёт карточка из позиции [from], если её отпустить со смещением [offset] (px). */
+private fun dropIndex(from: Int, offset: Float, heights: Map<Int, Int>, count: Int): Int {
+    var fromTop = 0f
+    for (i in 0 until from) fromTop += heights[i] ?: 0
+    val dragCenter = fromTop + offset + (heights[from] ?: 0) / 2f
+    var target = 0
+    var slotTop = 0f
+    for (i in 0 until count) {
+        val h = (heights[i] ?: 0).toFloat()
+        if (i != from && slotTop + h / 2f < dragCenter) target++
+        slotTop += h
+    }
+    return target.coerceIn(0, (count - 1).coerceAtLeast(0))
+}
+
+@Composable
 private fun SensorCard(
     index: Int,
-    lastIndex: Int,
     item: SensorItem,
     entity: EntityState?,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
+    dragModifier: Modifier,
     onEdit: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-            Text(
-                "Датчик ${index + 1}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                item.shownName(entity),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                buildString {
-                    append(item.entityId)
-                    entity?.let { append(" · ").append(it.widgetDisplayValue()) }
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onMoveUp, enabled = index > 0) { Text("Выше") }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onMoveDown, enabled = index < lastIndex) { Text("Ниже") }
-                Spacer(Modifier.weight(1f))
-                Button(onClick = onEdit) { Text("Настроить") }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DragHandle(index = index, modifier = dragModifier)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onEdit)
+                    .padding(horizontal = 4.dp),
+            ) {
+                Text(
+                    "Датчик ${index + 1}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    item.shownName(entity),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    buildString {
+                        append(item.entityId)
+                        entity?.let { append(" · ").append(it.widgetDisplayValue()) }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onEdit) { Text("Настроить") }
+        }
+    }
+}
+
+@Composable
+private fun DragHandle(index: Int, modifier: Modifier) {
+    Box(
+        modifier = modifier
+            .width(40.dp)
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "Перетащить датчик ${index + 1}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            repeat(3) {
+                Box(
+                    Modifier
+                        .size(width = 20.dp, height = 2.dp)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(1.dp)),
+                )
             }
         }
     }
