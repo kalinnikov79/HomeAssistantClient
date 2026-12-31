@@ -72,6 +72,8 @@ object SensorWidgetRenderer {
         // Если виджет не настроен, вместо строк показываем подсказку; при ошибке связи — текст ошибки.
         val status = if (config == null) context.getString(R.string.sensor_setup_required) else errorStatus
         val sensors = if (status == null) config?.sensors.orEmpty() else emptyList()
+        // Зона нажатия строки равна её высоте: считаем её от реальной высоты виджета.
+        val rowHeightDp = sensorRowHeightDp(widgetHeightDp(context, widgetId), sensors.size)
 
         ROWS.forEachIndexed { index, row ->
             val sensor = sensors.getOrNull(index)
@@ -81,12 +83,12 @@ object SensorWidgetRenderer {
                 views.setTextViewTextSize(
                     row.valueId,
                     TypedValue.COMPLEX_UNIT_SP,
-                    config.valueTextSizeSp.toFloat(),
+                    fittedTextSizeSp(config.valueTextSizeSp, rowHeightDp, MIN_FITTED_VALUE_SP).toFloat(),
                 )
                 views.setTextViewTextSize(
                     row.nameId,
                     TypedValue.COMPLEX_UNIT_SP,
-                    config.labelTextSizeSp.toFloat(),
+                    fittedTextSizeSp(config.labelTextSizeSp, rowHeightDp, MIN_FITTED_LABEL_SP).toFloat(),
                 )
                 views.setTextColor(row.nameId, sensor.labelTextColor)
                 views.setTextColor(row.valueId, sensor.valueTextColor)
@@ -130,6 +132,19 @@ object SensorWidgetRenderer {
             views.setContentDescription(R.id.widget_root, context.getString(R.string.sensor_refresh_description))
         }
         return views
+    }
+
+    /**
+     * Высота виджета в dp. Берём меньшую из минимальной и максимальной высоты от лаунчера,
+     * чтобы строки не оказались больше, чем реально есть.
+     */
+    private fun widgetHeightDp(context: Context, widgetId: Int): Int {
+        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+        val heights = listOf(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+        ).filter { it > 0 }
+        return heights.minOrNull() ?: DEFAULT_WIDGET_HEIGHT_DP
     }
 
     private fun historyPendingIntent(
@@ -182,6 +197,9 @@ object SensorWidgetRenderer {
     }
 
     private const val MAX_ERROR_DETAILS_LENGTH = 80
+    private const val DEFAULT_WIDGET_HEIGHT_DP = 60
+    private const val MIN_FITTED_VALUE_SP = 9
+    private const val MIN_FITTED_LABEL_SP = 8
 
     private class RowIds(val groupId: Int, val nameId: Int, val valueId: Int)
 

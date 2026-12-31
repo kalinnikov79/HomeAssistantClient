@@ -66,4 +66,20 @@ class SensorWidgetFormattingTest {
         assertEquals("eco", item.formatValue(sensor))
         assertEquals("sensor.mode", item.shownName(null))
     }
+
+    @Test
+    fun `row height is widget height minus footer divided between rows`() {
+        assertEquals(12, sensorRowHeightDp(widgetHeightDp = 60, rows = 3))
+        assertEquals(18, sensorRowHeightDp(widgetHeightDp = 78, rows = 3))
+        assertEquals(36, sensorRowHeightDp(widgetHeightDp = 60, rows = 1))
+        assertEquals(0, sensorRowHeightDp(widgetHeightDp = 10, rows = 3))
+    }
+
+    @Test
+    fun `configured text size is kept when it fits the row and shrinks otherwise`() {
+        assertEquals(22, fittedTextSizeSp(configuredSp = 22, rowHeightDp = 40, minSp = 9))
+        assertEquals(9, fittedTextSizeSp(configuredSp = 22, rowHeightDp = 12, minSp = 9))
+        assertEquals(9, fittedTextSizeSp(configuredSp = 12, rowHeightDp = 12, minSp = 8))
+        assertEquals(8, fittedTextSizeSp(configuredSp = 12, rowHeightDp = 5, minSp = 8))
+    }
 }

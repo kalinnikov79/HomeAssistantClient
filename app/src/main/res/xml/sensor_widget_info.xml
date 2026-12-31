@@ -10,4 +10,4 @@
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable"
-    android:resizeMode="none" />
+    android:resizeMode="vertical" />

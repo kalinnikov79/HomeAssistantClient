@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 
 /**
  * Виджет «Датчики Home Assistant» 2x1: до трёх показаний.
@@ -28,6 +29,17 @@ class SensorWidgetProvider : AppWidgetProvider() {
             if (last == null || now - last >= STALE_AFTER_MILLIS) stale += widgetId
         }
         if (stale.isNotEmpty()) SensorWorkScheduler.refreshNow(context, stale)
+    }
+
+    /** При изменении размера виджета пересчитываем высоту строк и размер текста. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        SensorWidgetRenderer.render(context, appWidgetManager, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {

@@ -6,6 +6,28 @@ import java.math.RoundingMode
 import java.util.Locale
 
 /** Датчики, которые можно добавить в виджет: sensor.* и binary_sensor.*. */
+/** Высота нижней панели виджета датчиков в dp; отступов сверху и снизу нет. */
+internal const val FOOTER_HEIGHT_DP = 24
+
+/** Высота строки текста относительно размера шрифта (с запасом под межстрочный интервал). */
+private const val LINE_HEIGHT_FACTOR = 1.3
+
+/**
+ * Высота одной строки датчика в dp: высота виджета за вычетом нижней панели, поровну между строками.
+ * Эта высота и есть зона нажатия строки, поэтому она должна быть как можно больше.
+ */
+internal fun sensorRowHeightDp(widgetHeightDp: Int, rows: Int): Int =
+    ((widgetHeightDp - FOOTER_HEIGHT_DP) / rows.coerceAtLeast(1)).coerceAtLeast(0)
+
+/**
+ * Размер шрифта, который помещается в строку. Настроенный размер — верхняя граница;
+ * [minSp] — нижняя граница, ниже которой текст уже не читается.
+ */
+internal fun fittedTextSizeSp(configuredSp: Int, rowHeightDp: Int, minSp: Int): Int {
+    val fitted = (rowHeightDp / LINE_HEIGHT_FACTOR).toInt()
+    return minOf(configuredSp, fitted).coerceAtLeast(minSp)
+}
+
 internal fun EntityState.isSensorEntity(): Boolean =
     entityId.startsWith("sensor.", ignoreCase = true) ||
         entityId.startsWith("binary_sensor.", ignoreCase = true)
