@@ -1,5 +1,16 @@
 package ru.kalinnikov.homeassistantclient.ui.settings
 
+import ru.kalinnikov.homeassistantclient.widget.sensor.SensorWidgetUpdater
+import ru.kalinnikov.homeassistantclient.widget.sensor.SensorWidgetConfigStore
+import ru.kalinnikov.homeassistantclient.widget.WidgetStateUpdater
+import ru.kalinnikov.homeassistantclient.widget.WidgetConfigStore
+import ru.kalinnikov.homeassistantclient.ui.i18n.userText
+import ru.kalinnikov.homeassistantclient.ui.i18n.text
+import ru.kalinnikov.homeassistantclient.ui.i18n.AppLanguageSettings
+import ru.kalinnikov.homeassistantclient.ui.i18n.AppLanguage
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import ru.kalinnikov.homeassistantclient.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +78,10 @@ private data class UiStatus(val text: String, val isError: Boolean)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(repository: ConnectionSettingsRepository) {
+fun SettingsScreen(
+    repository: ConnectionSettingsRepository,
+    onLanguageChanged: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val initial = remember { repository.loadSettings() }
@@ -87,6 +101,8 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
 
     var status by remember { mutableStateOf<UiStatus?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Язык применяется по «Сохранить» вместе с остальными настройками.
+    var language by rememberSaveable { mutableStateOf(AppLanguageSettings.load(context)) }
 
     val authMode = AuthMode.valueOf(authModeName)
     val certCount = remember(trustedPem) {
@@ -98,11 +114,11 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
         if (uri == null) return@rememberLauncherForActivityResult
         status = runCatching {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("не удалось открыть файл")
+                ?: error(context.getString(R.string.settings_error_open_file))
             val pem = TlsSupport.importToPem(bytes)
             trustedPem = listOf(trustedPem, pem).filter { it.isNotBlank() }.joinToString("\n")
-            UiStatus("Сертификат добавлен. Нажмите «Сохранить», чтобы применить.", isError = false)
-        }.getOrElse { UiStatus("Не удалось импортировать сертификат: ${it.message}", isError = true) }
+            UiStatus(context.getString(R.string.settings_cert_added), isError = false)
+        }.getOrElse { UiStatus(context.getString(R.string.settings_cert_import_failed, it.userText(context)), isError = true) }
     }
 
     fun currentSettings() = ConnectionSettings(
@@ -120,16 +136,27 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
                         hasToken = true
                         token = ""
                     }
-                    UiStatus("Настройки сохранены.", isError = false)
+                    UiStatus(context.getString(R.string.settings_saved), isError = false)
                 },
-                onFailure = { UiStatus(it.message ?: "Не удалось сохранить настройки.", isError = true) },
+                onFailure = { UiStatus(it.userText(context, R.string.settings_save_failed), isError = true) },
             )
+        if (status?.isError == false) applyLanguage()
+    }
+
+    fun applyLanguage() {
+        if (language == AppLanguageSettings.load(context)) return
+        AppLanguageSettings.save(context, language)
+        // Виджеты перерисуются на новом языке; приложение перезапускает главный экран.
+        val appContext = context.applicationContext
+        SensorWidgetUpdater.refreshAsync(appContext, SensorWidgetConfigStore(appContext).allIds())
+        WidgetStateUpdater.refreshAsync(appContext, WidgetConfigStore(appContext).allConfigs())
+        onLanguageChanged()
     }
 
     fun onCheck() {
         if (busy) return
         busy = true
-        status = UiStatus("Проверяем подключение…", isError = false)
+        status = UiStatus(context.getString(R.string.settings_checking), isError = false)
         // Значения из состояния Compose читаем здесь, в основном потоке, а в фон передаём копии.
         val settings = currentSettings()
         val typedToken = token.trim()
@@ -158,12 +185,11 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
                     is ConnectionCheckResult.Success -> {
                         password = ""
                         UiStatus(
-                            "Подключение успешно. Сущностей в Home Assistant: ${outcome.entityCount}. " +
-                                "Нажмите «Сохранить», если настройки верны.",
+                            context.getString(R.string.settings_check_ok, outcome.entityCount),
                             isError = false,
                         )
                     }
-                    is ConnectionCheckResult.Failure -> UiStatus(outcome.message, isError = true)
+                    is ConnectionCheckResult.Failure -> UiStatus(outcome.message.text(context), isError = true)
                 }
             } finally {
                 busy = false
@@ -172,7 +198,7 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Настройки подключения") }) },
+        topBar = { TopAppBar(title = { Text(context.getString(R.string.open_settings)) }) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -183,14 +209,25 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // --- Адрес ---
-            SectionTitle("Сервер")
+            SectionTitle(context.getString(R.string.settings_section_language))
+            LanguageOptions(
+                selected = language,
+                systemLabel = context.getString(R.string.language_system),
+                onSelected = { language = it },
+            )
+            Text(
+                context.getString(R.string.settings_language_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SectionTitle(context.getString(R.string.settings_section_server))
             OutlinedTextField(
                 value = baseUrl,
                 onValueChange = { baseUrl = it },
-                label = { Text("Адрес Home Assistant") },
-                placeholder = { Text("http://192.168.1.10:8123 или https://ha.example.com") },
+                label = { Text(context.getString(R.string.settings_address_label)) },
+                placeholder = { Text(context.getString(R.string.settings_address_hint)) },
                 supportingText = {
-                    Text("Схема http:// или https:// обязательна. Порт указывайте при необходимости.")
+                    Text(context.getString(R.string.settings_address_support))
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -198,39 +235,38 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
             )
             if (isPlainHttp) {
                 WarningCard(
-                    "Соединение по HTTP не шифруется: токен и пароль проходят по сети открыто. " +
-                        "Используйте HTTP только в доверенной домашней сети, а снаружи — HTTPS.",
+                    context.getString(R.string.settings_http_warning),
                 )
             }
 
             // --- Авторизация ---
-            SectionTitle("Авторизация")
+            SectionTitle(context.getString(R.string.settings_section_auth))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(
                     selected = authMode == AuthMode.TOKEN,
                     onClick = { authModeName = AuthMode.TOKEN.name },
                 )
-                Text("Долгосрочный токен")
+                Text(context.getString(R.string.settings_auth_token))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(
                     selected = authMode == AuthMode.USERNAME_PASSWORD,
                     onClick = { authModeName = AuthMode.USERNAME_PASSWORD.name },
                 )
-                Text("Логин и пароль")
+                Text(context.getString(R.string.settings_auth_password))
             }
 
             if (authMode == AuthMode.TOKEN) {
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it },
-                    label = { Text("Долгосрочный токен доступа") },
+                    label = { Text(context.getString(R.string.settings_token_label)) },
                     supportingText = {
                         Text(
                             if (hasToken) {
-                                "Токен сохранён. Оставьте поле пустым, чтобы его не менять."
+                                context.getString(R.string.settings_token_saved)
                             } else {
-                                "Создаётся в профиле Home Assistant: «Безопасность» → «Долгосрочные токены доступа»."
+                                context.getString(R.string.settings_token_hint)
                             },
                         )
                     },
@@ -243,7 +279,7 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Логин") },
+                    label = { Text(context.getString(R.string.settings_login_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth(),
@@ -251,11 +287,10 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Пароль") },
+                    label = { Text(context.getString(R.string.settings_password_label)) },
                     supportingText = {
                         Text(
-                            "Пароль не сохраняется. При успешной проверке сохраняется только сессия " +
-                                "(refresh token). Без пароля проверка использует сохранённую сессию.",
+                            context.getString(R.string.settings_password_hint),
                         )
                     },
                     singleLine = true,
@@ -266,16 +301,16 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
             }
 
             // --- TLS ---
-            SectionTitle("Сертификаты (HTTPS)")
+            SectionTitle(context.getString(R.string.settings_section_certs))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.padding(end = 12.dp)) {
-                    Text("Игнорировать ошибки сертификата")
+                    Text(context.getString(R.string.settings_ignore_cert))
                     Text(
-                        "Отключает проверку сертификата и имени хоста. Только для отладки.",
+                        context.getString(R.string.settings_ignore_cert_hint),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -283,24 +318,22 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
             }
             if (ignoreTls) {
                 WarningCard(
-                    "Проверка сертификатов отключена: соединение можно подменить. " +
-                        "Лучше импортировать сертификат сервера.",
+                    context.getString(R.string.settings_ignore_cert_warning),
                 )
             }
             Text(
-                "Самоподписанный сертификат или собственный CA: импортируйте файл .pem, .crt или .cer. " +
-                    "Импортированных сертификатов: $certCount.",
+                context.getString(R.string.settings_cert_hint) + " " + context.getString(R.string.settings_cert_count, certCount),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                    Text("Импортировать")
+                    Text(context.getString(R.string.settings_import_cert))
                 }
                 OutlinedButton(
                     onClick = { trustedPem = "" },
                     enabled = certCount > 0,
                 ) {
-                    Text("Удалить импортированные")
+                    Text(context.getString(R.string.settings_remove_certs))
                 }
             }
 
@@ -324,10 +357,10 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedButton(onClick = { onSave() }, enabled = !busy) {
-                    Text("Сохранить")
+                    Text(context.getString(R.string.action_save))
                 }
                 Button(onClick = { onCheck() }, enabled = !busy) {
-                    Text("Проверить подключение")
+                    Text(context.getString(R.string.settings_check))
                 }
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.padding(start = 4.dp))
@@ -339,11 +372,11 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
                     hasToken = false
                     token = ""
                     password = ""
-                    status = UiStatus("Сохранённые токен и сессия удалены.", isError = false)
+                    status = UiStatus(context.getString(R.string.settings_forgot_done), isError = false)
                 },
                 enabled = !busy,
             ) {
-                Text("Забыть токен и сессию")
+                Text(context.getString(R.string.settings_forget))
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -352,6 +385,7 @@ fun SettingsScreen(repository: ConnectionSettingsRepository) {
 
 @Composable
 private fun SectionTitle(text: String) {
+    val context = LocalContext.current
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
@@ -361,6 +395,7 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun WarningCard(text: String) {
+    val context = LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -371,5 +406,29 @@ private fun WarningCard(text: String) {
             modifier = Modifier.padding(12.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+/** Переключатели языков: названия на самом языке, «Как в системе» — переведённая подпись. */
+@Composable
+private fun LanguageOptions(selected: AppLanguage, systemLabel: String, onSelected: (AppLanguage) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AppLanguage.entries.forEach { option ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = option == selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelected(option) },
+                    )
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = option == selected, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (option == AppLanguage.SYSTEM) systemLabel else option.endonym)
+            }
+        }
     }
 }

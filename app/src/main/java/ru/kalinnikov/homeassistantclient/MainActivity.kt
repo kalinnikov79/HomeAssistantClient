@@ -2,7 +2,7 @@ package ru.kalinnikov.homeassistantclient
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import ru.kalinnikov.homeassistantclient.ui.i18n.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,7 +29,7 @@ import ru.kalinnikov.homeassistantclient.ui.theme.HomeAssistantClientTheme
  * Точка входа приложения. Пока это экран-заглушка: единственное действие —
  * открыть настройки подключения к Home Assistant.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : LocalizedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
