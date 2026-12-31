@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -128,6 +129,16 @@ fun SettingsScreen(
         tls = TlsConfig(ignoreCertificateErrors = ignoreTls, trustedCertificatesPem = trustedPem),
     )
 
+    fun applyLanguage() {
+        if (language == AppLanguageSettings.load(context)) return
+        AppLanguageSettings.save(context, language)
+        // Виджеты перерисуются на новом языке; приложение перезапускает главный экран.
+        val appContext = context.applicationContext
+        SensorWidgetUpdater.refreshAsync(appContext, SensorWidgetConfigStore(appContext).allIds())
+        WidgetStateUpdater.refreshAsync(appContext, WidgetConfigStore(appContext).allConfigs())
+        onLanguageChanged()
+    }
+
     fun onSave() {
         status = runCatching { repository.save(currentSettings(), token) }
             .fold(
@@ -141,16 +152,6 @@ fun SettingsScreen(
                 onFailure = { UiStatus(it.userText(context, R.string.settings_save_failed), isError = true) },
             )
         if (status?.isError == false) applyLanguage()
-    }
-
-    fun applyLanguage() {
-        if (language == AppLanguageSettings.load(context)) return
-        AppLanguageSettings.save(context, language)
-        // Виджеты перерисуются на новом языке; приложение перезапускает главный экран.
-        val appContext = context.applicationContext
-        SensorWidgetUpdater.refreshAsync(appContext, SensorWidgetConfigStore(appContext).allIds())
-        WidgetStateUpdater.refreshAsync(appContext, WidgetConfigStore(appContext).allConfigs())
-        onLanguageChanged()
     }
 
     fun onCheck() {
