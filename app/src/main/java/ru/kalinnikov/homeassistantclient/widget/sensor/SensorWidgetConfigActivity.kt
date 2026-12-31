@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -842,7 +843,8 @@ private fun BottomActions(
     onSave: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        // Окно выводится от края до края: кнопки поднимаем над системной навигационной панелью.
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(cancelText) }
