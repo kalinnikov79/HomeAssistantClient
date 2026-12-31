@@ -1,5 +1,8 @@
 package ru.kalinnikov.homeassistantclient.data.settings
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
+import ru.kalinnikov.homeassistantclient.data.UserInputException
 import ru.kalinnikov.homeassistantclient.data.source.homeassistant.AuthMode
 import ru.kalinnikov.homeassistantclient.data.source.homeassistant.ConnectionException
 import ru.kalinnikov.homeassistantclient.data.source.homeassistant.FailureKind
@@ -34,26 +37,30 @@ class ConnectionAccess(
         if (settings.baseUrl.isBlank()) {
             throw ConnectionException(
                 FailureKind.MISSING_CREDENTIALS,
-                "Сначала укажите адрес сервера в настройках подключения.",
+                UserMessage(R.string.err_set_address_first),
             )
         }
         val url = try {
             HomeAssistantUrl.parse(settings.baseUrl)
         } catch (e: IllegalArgumentException) {
-            throw ConnectionException(FailureKind.INVALID_URL, e.message ?: "Некорректный адрес.", e)
+            throw ConnectionException(
+                FailureKind.INVALID_URL,
+                (e as? UserInputException)?.userMessage ?: UserMessage(R.string.err_invalid_address),
+                e,
+            )
         }
 
         val accessToken = when (settings.authMode) {
             AuthMode.TOKEN -> repository.storedLongLivedToken()?.takeIf { it.isNotBlank() }
                 ?: throw ConnectionException(
                     FailureKind.MISSING_CREDENTIALS,
-                    "Сохраните долгосрочный токен в настройках подключения.",
+                    UserMessage(R.string.err_save_token_first),
                 )
             AuthMode.USERNAME_PASSWORD -> {
                 val refresh = repository.storedRefreshToken(settings.baseUrl)
                     ?: throw ConnectionException(
                         FailureKind.MISSING_CREDENTIALS,
-                        "Сохранённой сессии нет. Откройте настройки подключения и войдите заново.",
+                        UserMessage(R.string.err_no_session),
                     )
                 HomeAssistantAuth(transport).refresh(url, refresh, settings.tls).accessToken
             }

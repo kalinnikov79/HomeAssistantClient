@@ -1,5 +1,8 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
+import ru.kalinnikov.homeassistantclient.data.requireUser
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -52,7 +55,7 @@ class HomeAssistantApiClient(private val transport: HttpTransport) {
         val items = HaJson.parse(response.body) as? List<*>
             ?: throw ConnectionException(
                 FailureKind.NOT_HOME_ASSISTANT,
-                "Ответ на /api/states не похож на ответ Home Assistant.",
+                UserMessage(R.string.err_states_not_ha),
             )
         return items.size
     }
@@ -76,8 +79,8 @@ class HomeAssistantApiClient(private val transport: HttpTransport) {
         start: Instant,
         end: Instant,
     ): List<HomeAssistantHistoryState> {
-        require(EntityIds.isValid(entityId)) { "Некорректный идентификатор сущности." }
-        require(start < end) { "Начало периода должно быть раньше конца." }
+        requireUser(EntityIds.isValid(entityId)) { UserMessage(R.string.err_bad_entity_id) }
+        requireUser(start < end) { UserMessage(R.string.err_bad_period) }
         val response = transport.execute(get(url.endpoint(historyPath(entityId, start, end)), accessToken), tls)
         response.requireSuccess()
         return parseHistory(response.body).filter { it.entityId == null || it.entityId == entityId }
@@ -90,13 +93,13 @@ class HomeAssistantApiClient(private val transport: HttpTransport) {
         tls: TlsConfig,
         entityId: String,
     ): EntityState {
-        require(EntityIds.isValid(entityId)) { "Некорректный идентификатор сущности." }
+        requireUser(EntityIds.isValid(entityId)) { UserMessage(R.string.err_bad_entity_id) }
         val response = transport.execute(get(url.endpoint("/api/states/$entityId"), accessToken), tls)
         response.requireSuccess()
         val item = asObject(HaJson.parse(response.body))
-            ?: throw ConnectionException(FailureKind.UNEXPECTED, "Неожиданный ответ состояния сущности.")
+            ?: throw ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_entity_state_unexpected))
         return parseEntityState(item)
-            ?: throw ConnectionException(FailureKind.UNEXPECTED, "Неожиданный ответ состояния сущности.")
+            ?: throw ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_entity_state_unexpected))
     }
 
     /**
@@ -104,7 +107,7 @@ class HomeAssistantApiClient(private val transport: HttpTransport) {
      * Сервис `homeassistant.toggle` работает и для `switch`, и для `input_boolean`.
      */
     fun toggle(url: HomeAssistantUrl, accessToken: String, tls: TlsConfig, entityId: String) {
-        require(EntityIds.isValid(entityId)) { "Некорректный идентификатор сущности." }
+        requireUser(EntityIds.isValid(entityId)) { UserMessage(R.string.err_bad_entity_id) }
         val body = "{\"entity_id\":${HaJson.quote(entityId)}}"
         val response = transport.execute(
             HttpRequest(
@@ -136,7 +139,7 @@ internal fun parseEntityStates(body: String): List<EntityState> {
     val list = HaJson.parse(body) as? List<*>
         ?: throw ConnectionException(
             FailureKind.NOT_HOME_ASSISTANT,
-            "Ответ на /api/states не похож на ответ Home Assistant.",
+            UserMessage(R.string.err_states_not_ha),
         )
     return list.mapNotNull { asObject(it)?.let(::parseEntityState) }
 }
@@ -157,7 +160,7 @@ internal fun parseEntityState(item: Map<String, Any?>): EntityState? {
  */
 internal fun parseHistory(body: String): List<HomeAssistantHistoryState> {
     val groups = HaJson.parse(body) as? List<*>
-        ?: throw ConnectionException(FailureKind.UNEXPECTED, "Неожиданный ответ истории Home Assistant.")
+        ?: throw ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_history_unexpected))
     return groups.flatMap { group ->
         (group as? List<*>)?.mapNotNull { item -> asObject(item)?.let(::parseHistoryState) } ?: emptyList()
     }

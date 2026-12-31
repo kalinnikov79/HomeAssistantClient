@@ -1,5 +1,8 @@
 package ru.kalinnikov.homeassistantclient.data.settings
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
+import ru.kalinnikov.homeassistantclient.data.requireUser
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -87,7 +90,7 @@ class SecretStore(context: Context) {
 
     private fun decrypt(encoded: String): String {
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
-        require(bytes.size > IV_SIZE) { "Повреждённое значение" }
+        requireUser(bytes.size > IV_SIZE) { UserMessage(R.string.err_corrupted_value) }
         val iv = bytes.copyOfRange(0, IV_SIZE)
         val cipherText = bytes.copyOfRange(IV_SIZE, bytes.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)

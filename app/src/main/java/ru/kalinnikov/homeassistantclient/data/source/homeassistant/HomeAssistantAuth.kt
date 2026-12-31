@@ -1,5 +1,7 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
 import java.net.URLEncoder
 
 /** Пара токенов, которую отдаёт `/auth/token`. */
@@ -44,7 +46,7 @@ class HomeAssistantAuth(private val transport: HttpTransport) {
         response.requireSuccess()
         val json = HaJson.parseObject(response.body)
         return json["flow_id"] as? String
-            ?: throw ConnectionException(FailureKind.UNEXPECTED, "Сервер не вернул flow_id для входа.")
+            ?: throw ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_no_flow_id))
     }
 
     /**
@@ -72,7 +74,7 @@ class HomeAssistantAuth(private val transport: HttpTransport) {
 
         if (json["type"] == "create_entry") {
             return json["result"] as? String
-                ?: throw ConnectionException(FailureKind.UNEXPECTED, "Сервер не вернул код авторизации.")
+                ?: throw ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_no_auth_code))
         }
         throw loginStepError(json)
     }
@@ -118,14 +120,14 @@ class HomeAssistantAuth(private val transport: HttpTransport) {
             if (error == "invalid_grant") {
                 throw ConnectionException(
                     FailureKind.INVALID_CREDENTIALS,
-                    "Сессия истекла или была отозвана.",
+                    UserMessage(R.string.err_session_revoked),
                 )
             }
         }
         response.requireSuccess()
         val json = HaJson.parseObject(response.body)
         val access = json["access_token"] as? String
-            ?: throw ConnectionException(FailureKind.UNEXPECTED, "Сервер не вернул access token.")
+            ?: throw ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_no_access_token))
         return TokenPair(access, json["refresh_token"] as? String)
     }
 
@@ -135,21 +137,21 @@ class HomeAssistantAuth(private val transport: HttpTransport) {
         val errors = json["errors"] as? Map<String, Any?>
         return when {
             json["type"] == "form" && errors?.get("base") == "invalid_auth" ->
-                ConnectionException(FailureKind.INVALID_CREDENTIALS, "Неверный логин или пароль.")
+                ConnectionException(FailureKind.INVALID_CREDENTIALS, UserMessage(R.string.err_invalid_login))
             json["type"] == "form" && json["step_id"] == "mfa" ->
                 ConnectionException(
                     FailureKind.UNSUPPORTED_AUTH,
-                    "Включена двухфакторная аутентификация (MFA). Пока приложение её не поддерживает. Используйте долгосрочный токен.",
+                    UserMessage(R.string.err_mfa),
                 )
             json["type"] == "form" ->
                 ConnectionException(
                     FailureKind.UNSUPPORTED_AUTH,
-                    "Home Assistant запросил дополнительный шаг входа (${json["step_id"]}). Он пока не поддерживается.",
+                    UserMessage(R.string.err_extra_step, listOf(json["step_id"].toString())),
                 )
             json["type"] == "abort" ->
-                ConnectionException(FailureKind.UNSUPPORTED_AUTH, "Вход прерван сервером: ${json["reason"]}.")
+                ConnectionException(FailureKind.UNSUPPORTED_AUTH, UserMessage(R.string.err_login_aborted, listOf(json["reason"].toString())))
             else ->
-                ConnectionException(FailureKind.UNEXPECTED, "Неожиданный ответ на шаг входа.")
+                ConnectionException(FailureKind.UNEXPECTED, UserMessage(R.string.err_unexpected_step))
         }
     }
 

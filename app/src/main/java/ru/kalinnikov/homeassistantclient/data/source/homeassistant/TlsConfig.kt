@@ -1,5 +1,8 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
+import ru.kalinnikov.homeassistantclient.data.UserMessage
+import ru.kalinnikov.homeassistantclient.data.UserCertificateException
+import ru.kalinnikov.homeassistantclient.R
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateException
@@ -72,7 +75,7 @@ object TlsSupport {
         val text = String(bytes, Charsets.UTF_8)
         if (text.contains("-----BEGIN CERTIFICATE-----")) {
             val pem = text.trim() + "\n"
-            if (parseCertificates(pem).isEmpty()) throw CertificateException("В файле нет сертификатов X.509.")
+            if (parseCertificates(pem).isEmpty()) throw UserCertificateException(UserMessage(R.string.err_no_x509))
             return pem
         }
         // DER: сначала проверяем, что это действительно сертификат, затем оборачиваем в PEM.

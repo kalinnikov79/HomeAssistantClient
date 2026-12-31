@@ -1,5 +1,9 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
+import ru.kalinnikov.homeassistantclient.data.requireUser
+import ru.kalinnikov.homeassistantclient.data.UserInputException
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -21,7 +25,7 @@ class HomeAssistantUrl private constructor(val baseUrl: String) {
 
     /** Полный адрес для пути вида `/api/states`. */
     fun endpoint(path: String): String {
-        require(path.startsWith("/")) { "Путь должен начинаться с /" }
+        requireUser(path.startsWith("/")) { UserMessage(R.string.err_path_slash) }
         return baseUrl + path
     }
 
@@ -34,28 +38,28 @@ class HomeAssistantUrl private constructor(val baseUrl: String) {
          */
         fun parse(input: String): HomeAssistantUrl {
             val trimmed = input.trim()
-            require(trimmed.isNotEmpty()) { "Укажите адрес сервера." }
+            requireUser(trimmed.isNotEmpty()) { UserMessage(R.string.err_enter_address) }
 
             val uri = try {
                 URI(trimmed)
             } catch (e: URISyntaxException) {
-                throw IllegalArgumentException("Адрес содержит недопустимые символы.", e)
+                throw UserInputException(UserMessage(R.string.err_address_chars), e)
             }
 
             val scheme = uri.scheme?.lowercase()
-            require(scheme == "http" || scheme == "https") {
-                "Адрес должен начинаться с http:// или https://"
+            requireUser(scheme == "http" || scheme == "https") {
+                UserMessage(R.string.err_address_scheme)
             }
             val host = uri.host
-            require(!host.isNullOrBlank()) { "В адресе не указан хост." }
-            require(uri.rawUserInfo == null) {
-                "Не указывайте логин и пароль в адресе. Используйте поля авторизации."
+            requireUser(!host.isNullOrBlank()) { UserMessage(R.string.err_no_host) }
+            requireUser(uri.rawUserInfo == null) {
+                UserMessage(R.string.err_userinfo)
             }
-            require(uri.rawQuery == null && uri.rawFragment == null) {
-                "Адрес не должен содержать параметры (?...) или фрагмент (#...)."
+            requireUser(uri.rawQuery == null && uri.rawFragment == null) {
+                UserMessage(R.string.err_query_fragment)
             }
             val port = uri.port
-            require(port == -1 || port in 1..65535) { "Некорректный порт." }
+            requireUser(port == -1 || port in 1..65535) { UserMessage(R.string.err_bad_port) }
 
             val portPart = if (port == -1) "" else ":$port"
             val path = uri.rawPath.orEmpty().trimEnd('/')

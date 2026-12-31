@@ -76,7 +76,7 @@ class ConnectionTesterTest {
 
         val failure = result as ConnectionCheckResult.Failure
         assertEquals(FailureKind.INVALID_CREDENTIALS, failure.kind)
-        assertFalse("Сообщение не должно содержать токен", failure.message.contains("bad"))
+        assertFalse("Сообщение не должно содержать токен", failure.message.args.any { it.contains("bad") })
     }
 
     @Test

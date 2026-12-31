@@ -1,5 +1,8 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
+import ru.kalinnikov.homeassistantclient.data.UserInputException
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -52,7 +55,7 @@ sealed interface ConnectionCheckResult {
 
     data class Failure(
         val kind: FailureKind,
-        val message: String,
+        val message: UserMessage,
     ) : ConnectionCheckResult
 }
 
@@ -72,33 +75,39 @@ class ConnectionTester(transport: HttpTransport) {
             AuthMode.USERNAME_PASSWORD -> checkWithLogin(url, request)
         }
     } catch (e: ConnectionException) {
-        ConnectionCheckResult.Failure(e.kind, e.message.orEmpty())
+        ConnectionCheckResult.Failure(e.kind, e.userMessage)
     } catch (e: IllegalArgumentException) {
-        ConnectionCheckResult.Failure(FailureKind.INVALID_URL, e.message ?: "Некорректный адрес.")
+        ConnectionCheckResult.Failure(
+            FailureKind.INVALID_URL,
+            (e as? UserInputException)?.userMessage ?: UserMessage(R.string.err_invalid_address),
+        )
     } catch (e: SSLException) {
         ConnectionCheckResult.Failure(
             FailureKind.TLS,
-            "Ошибка TLS: ${e.message}. Импортируйте сертификат сервера или включите игнорирование ошибок сертификата (только для отладки).",
+            UserMessage(R.string.err_tls, listOf(e.message.orEmpty())),
         )
     } catch (e: CertificateException) {
-        ConnectionCheckResult.Failure(FailureKind.TLS, "Ошибка сертификата: ${e.message}")
+        ConnectionCheckResult.Failure(FailureKind.TLS, UserMessage(R.string.err_cert, listOf(e.message.orEmpty())))
     } catch (e: SocketTimeoutException) {
-        ConnectionCheckResult.Failure(FailureKind.NETWORK, "Сервер не ответил вовремя. Проверьте адрес и сеть.")
+        ConnectionCheckResult.Failure(FailureKind.NETWORK, UserMessage(R.string.err_timeout))
     } catch (e: UnknownHostException) {
-        ConnectionCheckResult.Failure(FailureKind.NETWORK, "Хост не найден. Проверьте адрес.")
+        ConnectionCheckResult.Failure(FailureKind.NETWORK, UserMessage(R.string.err_host_not_found))
     } catch (e: ConnectException) {
         ConnectionCheckResult.Failure(
             FailureKind.NETWORK,
-            "Соединение отклонено. Проверьте адрес, порт и доступность сервера.",
+            UserMessage(R.string.err_connection_refused),
         )
     } catch (e: IOException) {
-        ConnectionCheckResult.Failure(FailureKind.NETWORK, "Ошибка сети: ${e.message ?: e.javaClass.simpleName}")
+        ConnectionCheckResult.Failure(
+            FailureKind.NETWORK,
+            UserMessage(R.string.err_network, listOf(e.message ?: e.javaClass.simpleName)),
+        )
     }
 
     private fun checkWithToken(url: HomeAssistantUrl, request: ConnectionCheckRequest): ConnectionCheckResult {
         val typed = request.longLivedToken.trim()
         val token = typed.ifEmpty { request.storedLongLivedToken?.takeIf { it.isNotBlank() } }
-            ?: throw ConnectionException(FailureKind.MISSING_CREDENTIALS, "Введите долгосрочный токен доступа.")
+            ?: throw ConnectionException(FailureKind.MISSING_CREDENTIALS, UserMessage(R.string.err_enter_token))
         val count = api.countEntities(url, token, request.tls)
         return ConnectionCheckResult.Success(count, newRefreshToken = null)
     }
@@ -106,7 +115,7 @@ class ConnectionTester(transport: HttpTransport) {
     private fun checkWithLogin(url: HomeAssistantUrl, request: ConnectionCheckRequest): ConnectionCheckResult {
         val username = request.username.trim()
         if (username.isEmpty()) {
-            throw ConnectionException(FailureKind.MISSING_CREDENTIALS, "Введите логин.")
+            throw ConnectionException(FailureKind.MISSING_CREDENTIALS, UserMessage(R.string.err_enter_login))
         }
 
         // Вход по паролю: полный поток, в результате получаем новый refresh token.
@@ -122,7 +131,7 @@ class ConnectionTester(transport: HttpTransport) {
         val refresh = request.storedRefreshToken?.takeIf { it.isNotBlank() }
             ?: throw ConnectionException(
                 FailureKind.MISSING_CREDENTIALS,
-                "Введите пароль: сохранённой сессии для этого адреса нет.",
+                UserMessage(R.string.err_enter_password_no_session),
             )
         val access = try {
             auth.refresh(url, refresh, request.tls).accessToken
@@ -130,7 +139,7 @@ class ConnectionTester(transport: HttpTransport) {
             if (e.kind == FailureKind.INVALID_CREDENTIALS) {
                 throw ConnectionException(
                     FailureKind.MISSING_CREDENTIALS,
-                    "Сессия истекла. Введите пароль ещё раз.",
+                    UserMessage(R.string.err_session_expired),
                     e,
                 )
             }

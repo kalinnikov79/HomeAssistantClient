@@ -1,15 +1,16 @@
 package ru.kalinnikov.homeassistantclient.data.history
 
+import ru.kalinnikov.homeassistantclient.R
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
 /** Time windows used by the Home Assistant history screen. */
-enum class WeatherChartPeriod(val title: String, val durationMillis: Long) {
-    DAY("День", 24L * 60 * 60 * 1000),
-    WEEK("Неделя", 7L * 24 * 60 * 60 * 1000),
-    MONTH("Месяц", 30L * 24 * 60 * 60 * 1000),
-    YEAR("Год", 365L * 24 * 60 * 60 * 1000),
+enum class WeatherChartPeriod(val titleRes: Int, val durationMillis: Long) {
+    DAY(R.string.chart_period_day, 24L * 60 * 60 * 1000),
+    WEEK(R.string.chart_period_week, 7L * 24 * 60 * 60 * 1000),
+    MONTH(R.string.chart_period_month, 30L * 24 * 60 * 60 * 1000),
+    YEAR(R.string.chart_period_year, 365L * 24 * 60 * 60 * 1000),
 }
 
 data class WeatherChartPoint(val timestamp: Long, val value: Double)

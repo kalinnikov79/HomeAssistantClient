@@ -1,5 +1,7 @@
 package ru.kalinnikov.homeassistantclient.data.source.homeassistant
 
+import ru.kalinnikov.homeassistantclient.R
+import ru.kalinnikov.homeassistantclient.data.UserMessage
 import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.Moshi
 import java.io.IOException
@@ -47,7 +49,7 @@ internal object HaJson {
 
     private fun invalid(cause: Throwable?) = ConnectionException(
         FailureKind.UNEXPECTED,
-        "Сервер вернул неожиданный ответ (не JSON нужного вида). Проверьте адрес.",
+        UserMessage(R.string.err_bad_json),
         cause,
     )
 }

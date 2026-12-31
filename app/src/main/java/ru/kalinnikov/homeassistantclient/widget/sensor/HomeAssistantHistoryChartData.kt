@@ -86,4 +86,5 @@ private fun List<HomeAssistantChartPoint>.downsample(): List<HomeAssistantChartP
 
 private const val MAX_CHART_POINTS = 800
 private const val MAX_CATEGORIES = 7
-private const val OTHER_STATE = "Другие состояния"
+/** Служебное имя категории «прочие состояния»: UI подставляет переведённую подпись. */
+internal const val OTHER_STATE = "\u0000other"
