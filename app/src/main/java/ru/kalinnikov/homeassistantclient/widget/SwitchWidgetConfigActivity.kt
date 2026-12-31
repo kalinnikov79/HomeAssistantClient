@@ -1,9 +1,12 @@
 package ru.kalinnikov.homeassistantclient.widget
 
+import ru.kalinnikov.homeassistantclient.ui.i18n.userText
+import ru.kalinnikov.homeassistantclient.R
+import androidx.compose.ui.platform.LocalContext
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import ru.kalinnikov.homeassistantclient.ui.i18n.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +56,7 @@ import ru.kalinnikov.homeassistantclient.ui.theme.HomeAssistantClientTheme
  * Выбираются сущности switch / input_boolean, подписи, интервал проверки.
  * RESULT_OK возвращается только после сохранения; при отмене виджет не создаётся.
  */
-class SwitchWidgetConfigActivity : ComponentActivity() {
+class SwitchWidgetConfigActivity : LocalizedActivity() {
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
@@ -127,6 +130,7 @@ private fun SwitchConfigScreen(
     onSave: (SwitchWidgetConfig) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val context = LocalContext.current
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var entities by remember { mutableStateOf<List<EntityState>>(emptyList()) }
@@ -134,7 +138,7 @@ private fun SwitchConfigScreen(
     LaunchedEffect(Unit) {
         val result = withContext(Dispatchers.IO) { loadToggleable(repository) }
         result.onSuccess { entities = it }
-            .onFailure { loadError = it.message ?: "Неизвестная ошибка." }
+            .onFailure { loadError = it.userText(context) }
         loading = false
     }
 
@@ -172,7 +176,7 @@ private fun SwitchConfigScreen(
     val canSave = !loading && loadError == null && interval != null && slotsFilled && distinct
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Настройка виджета") }) },
+        topBar = { TopAppBar(title = { Text(context.getString(R.string.switch_config_title)) }) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -185,22 +189,22 @@ private fun SwitchConfigScreen(
             if (loading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator()
-                    Text("  Загружаем выключатели из Home Assistant…")
+                    Text(context.getString(R.string.switch_loading))
                 }
             }
             loadError?.let {
                 Text(
-                    text = "Не удалось загрузить выключатели: $it Проверьте настройки подключения.",
+                    text = context.getString(R.string.switch_load_failed, it),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             if (!loading && loadError == null && entities.isEmpty()) {
-                Text("В Home Assistant не найдено ни одного switch или input_boolean.")
+                Text(context.getString(R.string.switch_none_found))
             }
 
             for (slot in 0 until keyCount) {
                 Text(
-                    text = if (keyCount == 1) "Выключатель" else "Выключатель ${slot + 1}",
+                    text = if (keyCount == 1) context.getString(R.string.widget_switch_description) else context.getString(R.string.switch_slot_numbered, slot + 1),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 OutlinedButton(
@@ -209,7 +213,7 @@ private fun SwitchConfigScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val chosen = entities.firstOrNull { it.entityId == selectedIds[slot] }
-                    Text(chosen?.let { it.friendlyName ?: it.entityId } ?: "Выберите выключатель")
+                    Text(chosen?.let { it.friendlyName ?: it.entityId } ?: context.getString(R.string.switch_choose))
                 }
             }
 
@@ -217,7 +221,7 @@ private fun SwitchConfigScreen(
                 OutlinedTextField(
                     value = caption0,
                     onValueChange = { caption0 = it.take(WidgetLogic.MAX_CAPTION_LENGTH) },
-                    label = { Text("Подпись под выключателями") },
+                    label = { Text(context.getString(R.string.switch_caption_shared)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -236,9 +240,9 @@ private fun SwitchConfigScreen(
                         label = {
                             Text(
                                 if (keyCount == 1) {
-                                    "Подпись под выключателем"
+                                    context.getString(R.string.switch_caption_one)
                                 } else {
-                                    "Подпись под выключателем ${slot + 1}"
+                                    context.getString(R.string.switch_caption_numbered, slot + 1)
                                 },
                             )
                         },
@@ -251,9 +255,9 @@ private fun SwitchConfigScreen(
             OutlinedTextField(
                 value = intervalText,
                 onValueChange = { intervalText = it.filter { ch -> ch.isDigit() }.take(5) },
-                label = { Text("Проверять состояние каждые, минут") },
+                label = { Text(context.getString(R.string.switch_check_interval)) },
                 supportingText = {
-                    Text("Не меньше ${WidgetLogic.MIN_INTERVAL_MINUTES} минут: ограничение Android для фоновых задач.")
+                    Text(context.getString(R.string.switch_min_interval, WidgetLogic.MIN_INTERVAL_MINUTES))
                 },
                 isError = interval == null,
                 singleLine = true,
@@ -262,11 +266,11 @@ private fun SwitchConfigScreen(
             )
 
             if (!distinct) {
-                Text("Выберите разные выключатели для двух клавиш.", color = MaterialTheme.colorScheme.error)
+                Text(context.getString(R.string.switch_pick_different), color = MaterialTheme.colorScheme.error)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onCancel) { Text("Отмена") }
+                OutlinedButton(onClick = onCancel) { Text(context.getString(R.string.action_cancel)) }
                 Button(
                     onClick = {
                         if (canSave && interval != null) {
@@ -292,7 +296,7 @@ private fun SwitchConfigScreen(
                     },
                     enabled = canSave,
                 ) {
-                    Text("Сохранить")
+                    Text(context.getString(R.string.action_save))
                 }
             }
         }
@@ -301,7 +305,7 @@ private fun SwitchConfigScreen(
     pickerSlot?.let { slot ->
         AlertDialog(
             onDismissRequest = { pickerSlot = null },
-            title = { Text("Выберите выключатель") },
+            title = { Text(context.getString(R.string.switch_choose)) },
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
                     items(entities) { entity ->
@@ -319,7 +323,7 @@ private fun SwitchConfigScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { pickerSlot = null }) { Text("Отмена") }
+                TextButton(onClick = { pickerSlot = null }) { Text(context.getString(R.string.action_cancel)) }
             },
         )
     }

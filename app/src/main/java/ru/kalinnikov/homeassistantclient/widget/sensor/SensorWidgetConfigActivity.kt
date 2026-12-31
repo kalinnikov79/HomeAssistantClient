@@ -1,9 +1,11 @@
 package ru.kalinnikov.homeassistantclient.widget.sensor
 
+import ru.kalinnikov.homeassistantclient.R
+import androidx.compose.ui.platform.LocalContext
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import ru.kalinnikov.homeassistantclient.ui.i18n.LocalizedActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -103,7 +105,7 @@ import kotlin.math.roundToInt
  * отдельный экран одного датчика (выбор, название, точность, единица, цвета).
  * RESULT_OK только после сохранения виджета.
  */
-class SensorWidgetConfigActivity : ComponentActivity() {
+class SensorWidgetConfigActivity : LocalizedActivity() {
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
@@ -168,6 +170,7 @@ private fun SensorConfigScreen(
     onSave: (SensorWidgetConfig) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val context = LocalContext.current
     var entities by remember { mutableStateOf<List<EntityState>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -201,7 +204,7 @@ private fun SensorConfigScreen(
             sensors = sensors.filter { it.entityId in available }
         }.onFailure { error ->
             entities = emptyList()
-            loadError = error.message ?: "Не удалось загрузить датчики Home Assistant."
+            loadError = error.message ?: context.getString(R.string.sensor_load_failed)
         }
         loading = false
     }
@@ -248,9 +251,9 @@ private fun SensorConfigScreen(
     }
 
     val title = when (current) {
-        null -> "Датчики Home Assistant"
-        NEW_SENSOR -> "Новый датчик"
-        else -> "Датчик ${current + 1}"
+        null -> context.getString(R.string.sensor_widget_label)
+        NEW_SENSOR -> context.getString(R.string.sensor_new_title)
+        else -> context.getString(R.string.sensor_numbered_title, current + 1)
     }
 
     Scaffold(
@@ -259,7 +262,7 @@ private fun SensorConfigScreen(
                 title = { Text(title) },
                 navigationIcon = {
                     if (current != null) {
-                        TextButton(onClick = { editing = null }) { Text("Назад") }
+                        TextButton(onClick = { editing = null }) { Text(context.getString(R.string.action_back)) }
                     }
                 },
             )
@@ -268,16 +271,16 @@ private fun SensorConfigScreen(
             if (current == null) {
                 BottomActions(
                     canSave = sensors.isNotEmpty() && !loading,
-                    saveText = "Сохранить виджет",
-                    cancelText = "Отмена",
+                    saveText = context.getString(R.string.sensor_save_widget),
+                    cancelText = context.getString(R.string.action_cancel),
                     onCancel = onCancel,
                     onSave = { onSave(buildConfig()) },
                 )
             } else {
                 BottomActions(
                     canSave = draft.entityId.isNotBlank(),
-                    saveText = "Сохранить датчик",
-                    cancelText = "Отменить",
+                    saveText = context.getString(R.string.sensor_save_sensor),
+                    cancelText = context.getString(R.string.sensor_cancel_edit),
                     onCancel = { editing = null },
                     onSave = saveDraft,
                 )
@@ -339,8 +342,8 @@ private fun SensorConfigScreen(
     if (confirmDelete && current != null && current >= 0) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Удалить датчик?") },
-            text = { Text("«${draft.shownName(entities.firstOrNull { it.entityId == draft.entityId })}» будет убран из виджета.") },
+            title = { Text(context.getString(R.string.sensor_delete_title)) },
+            text = { Text(context.getString(R.string.sensor_delete_message, draft.shownName(entities.firstOrNull { it.entityId == draft.entityId }))) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -348,10 +351,10 @@ private fun SensorConfigScreen(
                         editing = null
                         confirmDelete = false
                     },
-                ) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+                ) { Text(context.getString(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
+                TextButton(onClick = { confirmDelete = false }) { Text(context.getString(R.string.action_cancel)) }
             },
         )
     }
@@ -375,6 +378,7 @@ private fun SensorListContent(
     onValueSizeChange: (Int) -> Unit,
     onLabelSizeChange: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -383,9 +387,7 @@ private fun SensorListContent(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
-            "Выберите до $MAX_SENSORS датчиков. Строки виджета идут в том же порядке, что и здесь: " +
-                "чтобы поменять порядок, перетащите полоски слева от датчика. " +
-                "Нажатие на строку в виджете открывает график.",
+            context.getString(R.string.sensor_list_intro, MAX_SENSORS),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -397,23 +399,23 @@ private fun SensorListContent(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("Загружаю датчики из Home Assistant…")
+                Text(context.getString(R.string.sensor_loading))
             }
             errorText != null -> Column(modifier = Modifier.padding(top = 12.dp)) {
                 Text(errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = onRetry) { Text("Повторить загрузку") }
+                OutlinedButton(onClick = onRetry) { Text(context.getString(R.string.action_retry)) }
             }
             entities.isEmpty() -> Text(
-                "В Home Assistant не найдено датчиков sensor.* или binary_sensor.*.",
+                context.getString(R.string.sensor_none_found),
                 modifier = Modifier.padding(top = 12.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        SectionTitle("Предпросмотр виджета")
+        SectionTitle(context.getString(R.string.section_preview))
         WidgetPreviewBox(backgroundColor) {
             if (sensors.isEmpty()) {
-                Text("Здесь появятся выбранные датчики", color = Color(0xFFAFBBC7), fontSize = 12.sp)
+                Text(context.getString(R.string.sensor_preview_empty), color = Color(0xFFAFBBC7), fontSize = 12.sp)
             } else {
                 sensors.forEach { item ->
                     PreviewRow(
@@ -426,10 +428,10 @@ private fun SensorListContent(
             }
         }
 
-        SectionTitle("Датчики: ${sensors.size} из $MAX_SENSORS")
+        SectionTitle(context.getString(R.string.sensor_count_header, sensors.size, MAX_SENSORS))
         if (sensors.isEmpty()) {
             Text(
-                "Датчики ещё не добавлены. Нажмите «Добавить датчик».",
+                context.getString(R.string.sensor_none_added),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -447,34 +449,34 @@ private fun SensorListContent(
                 .fillMaxWidth()
                 .padding(top = 8.dp),
         ) {
-            Text("Добавить датчик")
+            Text(context.getString(R.string.sensor_add))
         }
         if (sensors.size >= MAX_SENSORS) {
             Text(
-                "Можно добавить не больше трёх датчиков. Чтобы добавить другой, сначала удалите один из них.",
+                context.getString(R.string.sensor_limit_reached),
                 modifier = Modifier.padding(top = 6.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
-        SectionTitle("Фон и размер текста")
+        SectionTitle(context.getString(R.string.section_background_size))
         ColorRow(
-            title = "Цвет фона виджета",
+            title = context.getString(R.string.sensor_background_color),
             selected = backgroundColor,
             options = BACKGROUND_COLOR_OPTIONS,
             onSelected = onBackgroundChange,
         )
         SizeSlider(
-            title = "Размер значений",
-            description = "Насколько крупно показываются цифры. Не больше, чем помещается в строку.",
+            title = context.getString(R.string.sensor_value_size),
+            description = context.getString(R.string.sensor_value_size_hint),
             value = valueTextSizeSp,
             range = SensorWidgetConfigStore.MIN_VALUE_TEXT_SIZE_SP..SensorWidgetConfigStore.MAX_VALUE_TEXT_SIZE_SP,
             onChange = onValueSizeChange,
         )
         SizeSlider(
-            title = "Размер названий",
-            description = "Размер подписи над значением.",
+            title = context.getString(R.string.sensor_label_size),
+            description = context.getString(R.string.sensor_label_size_hint),
             value = labelTextSizeSp,
             range = SensorWidgetConfigStore.MIN_LABEL_TEXT_SIZE_SP..SensorWidgetConfigStore.MAX_LABEL_TEXT_SIZE_SP,
             onChange = onLabelSizeChange,
@@ -490,6 +492,7 @@ private fun ReorderableSensorCards(
     onMove: (Int, Int) -> Unit,
     onEdit: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
     val count = sensors.size
     val currentCount by rememberUpdatedState(count)
     val currentOnMove by rememberUpdatedState(onMove)
@@ -512,10 +515,10 @@ private fun ReorderableSensorCards(
             }
             val actions = buildList {
                 if (index > 0) {
-                    add(CustomAccessibilityAction("Переместить выше") { onMove(index, index - 1); true })
+                    add(CustomAccessibilityAction(context.getString(R.string.sensor_move_up)) { onMove(index, index - 1); true })
                 }
                 if (index < count - 1) {
-                    add(CustomAccessibilityAction("Переместить ниже") { onMove(index, index + 1); true })
+                    add(CustomAccessibilityAction(context.getString(R.string.sensor_move_down)) { onMove(index, index + 1); true })
                 }
             }
             val dragModifier = Modifier.pointerInput(index) {
@@ -578,6 +581,7 @@ private fun SensorCard(
     dragModifier: Modifier,
     onEdit: () -> Unit,
 ) {
+    val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -593,7 +597,7 @@ private fun SensorCard(
                     .padding(horizontal = 4.dp),
             ) {
                 Text(
-                    "Датчик ${index + 1}",
+                    context.getString(R.string.sensor_numbered_title, index + 1),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -615,18 +619,19 @@ private fun SensorCard(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onEdit) { Text("Настроить") }
+            Button(onClick = onEdit) { Text(context.getString(R.string.sensor_configure)) }
         }
     }
 }
 
 @Composable
 private fun DragHandle(index: Int, modifier: Modifier) {
+    val context = LocalContext.current
     Box(
         modifier = modifier
             .width(40.dp)
             .heightIn(min = 56.dp)
-            .semantics { contentDescription = "Перетащить датчик ${index + 1}" },
+            .semantics { contentDescription = context.getString(R.string.sensor_drag_description, index + 1) },
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -657,6 +662,7 @@ private fun SensorEditContent(
     onChooseSensor: () -> Unit,
     onDelete: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -664,20 +670,20 @@ private fun SensorEditContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        SectionTitle("Как это будет выглядеть")
+        SectionTitle(context.getString(R.string.sensor_preview_section))
         WidgetPreviewBox(backgroundColor) {
             PreviewRow(item = draft, entity = entity, labelSp = labelTextSizeSp, valueSp = valueTextSizeSp)
         }
 
-        SectionTitle("Какой датчик показываем")
+        SectionTitle(context.getString(R.string.sensor_pick_section))
         if (draft.entityId.isBlank()) {
             Text(
-                "Датчик ещё не выбран. Нажмите кнопку и выберите величину, затем сам датчик.",
+                context.getString(R.string.sensor_not_picked),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = onChooseSensor, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("Выбрать датчик")
+                Text(context.getString(R.string.sensor_pick))
             }
         } else {
             Text(
@@ -692,20 +698,20 @@ private fun SensorEditContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(onClick = onChooseSensor, modifier = Modifier.padding(top = 4.dp)) {
-                Text("Выбрать другой датчик")
+                Text(context.getString(R.string.sensor_pick_other))
             }
         }
 
-        SectionTitle("Название в виджете")
+        SectionTitle(context.getString(R.string.sensor_name_section))
         NameField(
             value = draft.displayName.orEmpty(),
             fallbackName = entity?.title ?: draft.entityId,
             onValueChange = { onDraftChange(draft.copy(displayName = it.take(MAX_NAME_LENGTH))) },
         )
 
-        SectionTitle("Знаков после запятой")
+        SectionTitle(context.getString(R.string.sensor_decimals_section))
         Text(
-            "Сколько цифр показывать после точки. Пример: 21.5 при одном знаке, 21.53 при двух.",
+            context.getString(R.string.sensor_decimals_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -723,12 +729,12 @@ private fun SensorEditContent(
             }
         }
 
-        SectionTitle("Единица измерения")
+        SectionTitle(context.getString(R.string.sensor_unit_section))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Показывать единицу", style = MaterialTheme.typography.bodyMedium)
+                Text(context.getString(R.string.sensor_show_unit), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Например: 21.5 °C. Если выключить, будет только 21.5.",
+                    context.getString(R.string.sensor_show_unit_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -739,15 +745,15 @@ private fun SensorEditContent(
             )
         }
 
-        SectionTitle("Цвета")
+        SectionTitle(context.getString(R.string.sensor_colors_section))
         ColorRow(
-            title = "Цвет названия",
+            title = context.getString(R.string.sensor_label_color),
             selected = draft.labelTextColor,
             options = COLOR_OPTIONS,
             onSelected = { onDraftChange(draft.copy(labelTextColor = it)) },
         )
         ColorRow(
-            title = "Цвет значения",
+            title = context.getString(R.string.sensor_value_color),
             selected = draft.valueTextColor,
             options = COLOR_OPTIONS,
             onSelected = { onDraftChange(draft.copy(valueTextColor = it)) },
@@ -756,7 +762,7 @@ private fun SensorEditContent(
         if (onDelete != null) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
-                Text("Удалить датчик из виджета", color = MaterialTheme.colorScheme.error)
+                Text(context.getString(R.string.sensor_remove), color = MaterialTheme.colorScheme.error)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -766,6 +772,7 @@ private fun SensorEditContent(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NameField(value: String, fallbackName: String, onValueChange: (String) -> Unit) {
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val requester = remember { BringIntoViewRequester() }
@@ -780,8 +787,8 @@ private fun NameField(value: String, fallbackName: String, onValueChange: (Strin
                 if (state.isFocused) scope.launch { requester.bringIntoView() }
             },
         singleLine = true,
-        label = { Text("Название") },
-        supportingText = { Text("Необязательно. Если пусто, в виджете будет «$fallbackName».") },
+        label = { Text(context.getString(R.string.sensor_name_label)) },
+        supportingText = { Text(context.getString(R.string.sensor_name_hint, fallbackName)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
     )
@@ -790,6 +797,7 @@ private fun NameField(value: String, fallbackName: String, onValueChange: (Strin
 /** Макет того, как строка выглядит в виджете: фон, название и значение. */
 @Composable
 private fun WidgetPreviewBox(backgroundColor: Int, content: @Composable ColumnScope.() -> Unit) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -802,6 +810,7 @@ private fun WidgetPreviewBox(backgroundColor: Int, content: @Composable ColumnSc
 
 @Composable
 private fun PreviewRow(item: SensorItem, entity: EntityState?, labelSp: Int, valueSp: Int) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -827,6 +836,7 @@ private fun PreviewRow(item: SensorItem, entity: EntityState?, labelSp: Int, val
 
 @Composable
 private fun SectionTitle(text: String) {
+    val context = LocalContext.current
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -842,6 +852,7 @@ private fun BottomActions(
     onCancel: () -> Unit,
     onSave: () -> Unit,
 ) {
+    val context = LocalContext.current
     Row(
         // Окно выводится от края до края: кнопки поднимаем над системной навигационной панелью.
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
@@ -860,6 +871,7 @@ private fun SizeSlider(
     range: IntRange,
     onChange: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -886,9 +898,10 @@ private fun SensorPickerDialog(
     onPick: (EntityState) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var categoryKey by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
-    val categories = remember(entities) { buildMeasurementCategories(entities) }
+    val categories = remember(entities) { buildMeasurementCategories(entities, androidMeasurementLabels(context)) }
     val category = categoryKey?.let { key -> categories.firstOrNull { it.key == key } }
     val query = search.trim().lowercase(Locale.ROOT)
     val filtered = category?.entities.orEmpty().filter { entity ->
@@ -900,18 +913,18 @@ private fun SensorPickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (category == null) "Что измеряем?" else category.title)
+            Text(if (category == null) context.getString(R.string.sensor_picker_quantity_title) else category.title)
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (category == null) {
                     Text(
-                        "Сначала выберите величину, затем датчик.",
+                        context.getString(R.string.sensor_picker_pick_quantity),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (categories.isEmpty()) {
-                        Text("Доступных датчиков нет.", modifier = Modifier.padding(top = 8.dp))
+                        Text(context.getString(R.string.sensor_picker_none), modifier = Modifier.padding(top = 8.dp))
                     }
                     LazyColumn(modifier = Modifier.heightIn(max = 380.dp)) {
                         items(categories, key = { it.key }) { group ->
@@ -943,17 +956,17 @@ private fun SensorPickerDialog(
                             search = ""
                             categoryKey = null
                         },
-                    ) { Text("← Все величины") }
+                    ) { Text(context.getString(R.string.sensor_picker_back)) }
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Поиск по названию") },
+                        label = { Text(context.getString(R.string.sensor_picker_search)) },
                     )
                     if (filtered.isEmpty()) {
                         Text(
-                            "Ничего не найдено. Измените запрос.",
+                            context.getString(R.string.sensor_picker_no_match),
                             modifier = Modifier.padding(vertical = 12.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
@@ -980,33 +993,33 @@ private fun SensorPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+            TextButton(onClick = onDismiss) { Text(context.getString(R.string.action_cancel)) }
         },
     )
 }
 
-private data class ColorOption(val name: String, val color: Int)
+private data class ColorOption(val nameRes: Int, val color: Int)
 
 private val COLOR_OPTIONS = listOf(
-    ColorOption("Серо-голубой", SensorWidgetConfigStore.DEFAULT_LABEL_TEXT_COLOR),
-    ColorOption("Светлый", -1),
-    ColorOption("Голубой", -10177034),
-    ColorOption("Бирюзовый", -8336444),
-    ColorOption("Зелёный", -5908825),
-    ColorOption("Жёлтый", -10929),
-    ColorOption("Коралловый", -21615),
-    ColorOption("Фиолетовый", -3238952),
-    ColorOption("Серый", -5194043),
+    ColorOption(R.string.color_blue_grey, SensorWidgetConfigStore.DEFAULT_LABEL_TEXT_COLOR),
+    ColorOption(R.string.color_light, -1),
+    ColorOption(R.string.color_blue, -10177034),
+    ColorOption(R.string.color_turquoise, -8336444),
+    ColorOption(R.string.color_green, -5908825),
+    ColorOption(R.string.color_yellow, -10929),
+    ColorOption(R.string.color_coral, -21615),
+    ColorOption(R.string.color_purple, -3238952),
+    ColorOption(R.string.color_grey, -5194043),
 )
 
 /** Палитра фона: тёмные варианты для светлого текста и белый для светлой темы. */
 private val BACKGROUND_COLOR_OPTIONS = listOf(
-    ColorOption("Чёрный", 0xFF000000.toInt()),
-    ColorOption("Тёмно-серый", 0xFF1E1E1E.toInt()),
-    ColorOption("Тёмно-синий", 0xFF0B1F33.toInt()),
-    ColorOption("Тёмно-зелёный", 0xFF12301F.toInt()),
-    ColorOption("Бордовый", 0xFF3A1116.toInt()),
-    ColorOption("Белый", 0xFFFFFFFF.toInt()),
+    ColorOption(R.string.color_black, 0xFF000000.toInt()),
+    ColorOption(R.string.color_dark_grey, 0xFF1E1E1E.toInt()),
+    ColorOption(R.string.color_dark_blue, 0xFF0B1F33.toInt()),
+    ColorOption(R.string.color_dark_green, 0xFF12301F.toInt()),
+    ColorOption(R.string.color_burgundy, 0xFF3A1116.toInt()),
+    ColorOption(R.string.color_white, 0xFFFFFFFF.toInt()),
 )
 
 /** Ряд цветов: название выбранного показано текстом, а образцы подписаны для доступности. */
@@ -1017,7 +1030,9 @@ private fun ColorRow(
     options: List<ColorOption>,
     onSelected: (Int) -> Unit,
 ) {
-    val selectedName = options.firstOrNull { it.color == selected }?.name ?: "Свой цвет"
+    val context = LocalContext.current
+    val selectedName = options.firstOrNull { it.color == selected }?.let { context.getString(it.nameRes) }
+        ?: context.getString(R.string.color_custom)
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -1050,9 +1065,9 @@ private fun ColorRow(
                         .clickable { onSelected(option.color) }
                         .semantics {
                             contentDescription = if (isSelected) {
-                                "$title: ${option.name}, выбрано"
+                                context.getString(R.string.color_selected, title, context.getString(option.nameRes))
                             } else {
-                                "$title: ${option.name}"
+                                context.getString(R.string.color_option_description, title, context.getString(option.nameRes))
                             }
                         },
                 )

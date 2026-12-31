@@ -1,5 +1,6 @@
 package ru.kalinnikov.homeassistantclient.widget.sensor
 
+import ru.kalinnikov.homeassistantclient.ui.i18n.localized
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.util.Log
@@ -55,7 +56,7 @@ object SensorWidgetUpdater {
         }
 
         val now = System.currentTimeMillis()
-        val errorStatus = if (states == null) context.getString(R.string.sensor_connection_error) else null
+        val errorStatus = if (states == null) context.localized().getString(R.string.sensor_connection_error) else null
         if (states != null) {
             val byId = states.associateBy { it.entityId }
             configs.flatMap { config -> config.sensors.map { it.entityId } }

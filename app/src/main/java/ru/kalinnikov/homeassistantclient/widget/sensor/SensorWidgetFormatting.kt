@@ -80,95 +80,52 @@ internal data class MeasurementCategory(
     val entities: List<EntityState>,
 )
 
-internal fun buildMeasurementCategories(entities: List<EntityState>): List<MeasurementCategory> =
+/**
+ * Подписи категорий измерений. В приложении берутся из строковых ресурсов
+ * ([androidMeasurementLabels]), в JVM-тестах подставляется своя реализация.
+ */
+internal interface MeasurementLabels {
+    /** Название величины по device_class; null, если величина неизвестна (тогда показываем сам класс). */
+    fun deviceClassName(deviceClass: String): String?
+
+    /** «Величина · единица». */
+    fun withUnit(name: String, unit: String): String
+
+    /** «Датчики · единица» — для датчиков без device_class. */
+    fun sensorsWithUnit(unit: String): String
+
+    /** Подпись для binary_sensor без единицы измерения. */
+    val binaryStateName: String
+
+    /** Подпись для датчиков без единицы измерения и без класса. */
+    val withoutUnitName: String
+}
+
+internal fun buildMeasurementCategories(
+    entities: List<EntityState>,
+    labels: MeasurementLabels,
+): List<MeasurementCategory> =
     entities.groupBy(EntityState::measurementCategoryKey)
         .map { (key, groupedEntities) ->
             MeasurementCategory(
                 key = key,
-                title = groupedEntities.first().measurementCategoryTitle(),
+                title = groupedEntities.first().measurementCategoryTitle(labels),
                 entities = groupedEntities,
             )
         }
         .sortedBy { it.title.lowercase(Locale.ROOT) }
 
-private fun EntityState.measurementCategoryKey(): String {
-    val deviceClass = deviceClass?.trim()?.lowercase(Locale.ROOT).orEmpty()
-    val normalizedUnit = unit?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
-    return when {
-        deviceClass.isNotEmpty() -> "class:$deviceClass|unit:$normalizedUnit"
-        normalizedUnit.isNotEmpty() -> "unit:$normalizedUnit"
-        entityId.startsWith("binary_sensor.", ignoreCase = true) -> "domain:binary_sensor"
-        else -> "domain:sensor"
-    }
-}
-
-private fun EntityState.measurementCategoryTitle(): String {
+private fun EntityState.measurementCategoryTitle(labels: MeasurementLabels): String {
     val deviceClass = deviceClass?.trim()?.lowercase(Locale.ROOT).orEmpty()
     val normalizedUnit = unit?.trim().orEmpty()
-    val classTitle = when (deviceClass) {
-        "temperature" -> "Температура"
-        "humidity" -> "Влажность"
-        "pressure" -> "Давление"
-        "wind_speed" -> "Скорость ветра"
-        "precipitation" -> "Осадки"
-        "precipitation_intensity" -> "Интенсивность осадков"
-        "illuminance" -> "Освещённость"
-        "power" -> "Мощность"
-        "energy" -> "Энергия"
-        "voltage" -> "Напряжение"
-        "current" -> "Ток"
-        "frequency" -> "Частота"
-        "battery" -> "Заряд батареи"
-        "distance" -> "Расстояние"
-        "duration" -> "Длительность"
-        "monetary" -> "Стоимость"
-        "volume" -> "Объём"
-        "volume_flow_rate" -> "Расход объёма"
-        "mass" -> "Масса"
-        "carbon_dioxide" -> "Углекислый газ"
-        "carbon_monoxide" -> "Угарный газ"
-        "aqi" -> "Качество воздуха"
-        "apparent_power" -> "Полная мощность"
-        "reactive_power" -> "Реактивная мощность"
-        "enum" -> "Состояние"
-        "date" -> "Дата"
-        "timestamp" -> "Время"
-        "door" -> "Дверь"
-        "window" -> "Окно"
-        "opening" -> "Открытие"
-        "motion" -> "Движение"
-        "occupancy" -> "Присутствие"
-        "presence" -> "Присутствие"
-        "moisture" -> "Влажность"
-        "smoke" -> "Дым"
-        "safety" -> "Безопасность"
-        "problem" -> "Неисправность"
-        "connectivity" -> "Связь"
-        "plug" -> "Подключение"
-        "running" -> "Работа"
-        "lock" -> "Замок"
-        "gas" -> "Газ"
-        "heat" -> "Нагрев"
-        "light" -> "Освещение"
-        "moving" -> "Движение"
-        "tamper" -> "Вскрытие"
-        "update" -> "Обновление"
-        "cold" -> "Холод"
-        "sound" -> "Звук"
-        "vibration" -> "Вибрация"
-        "battery_charging" -> "Зарядка батареи"
-        "power_factor" -> "Коэффициент мощности"
-        "speed" -> "Скорость"
-        "temperature_delta" -> "Разница температур"
-        "unknown" -> "Другое"
-        else -> deviceClass.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
-    }
+    val classTitle = labels.deviceClassName(deviceClass)
+        ?: deviceClass.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
     return when {
-        deviceClass.isNotEmpty() && normalizedUnit.isNotEmpty() -> "$classTitle · $normalizedUnit"
+        deviceClass.isNotEmpty() && normalizedUnit.isNotEmpty() -> labels.withUnit(classTitle, normalizedUnit)
         deviceClass.isNotEmpty() -> classTitle
-        normalizedUnit.isNotEmpty() -> "Датчики · $normalizedUnit"
-        entityId.startsWith("binary_sensor.", ignoreCase = true) -> "Состояние"
-        else -> "Без единицы измерения"
+        normalizedUnit.isNotEmpty() -> labels.sensorsWithUnit(normalizedUnit)
+        entityId.startsWith("binary_sensor.", ignoreCase = true) -> labels.binaryStateName
+        else -> labels.withoutUnitName
     }
 }
 

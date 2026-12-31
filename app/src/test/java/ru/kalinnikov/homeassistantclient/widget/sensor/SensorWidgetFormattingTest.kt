@@ -51,7 +51,7 @@ class SensorWidgetFormattingTest {
             EntityState("sensor.humidity", "45", null, "%", "humidity"),
         )
 
-        val categories = buildMeasurementCategories(entities)
+        val categories = buildMeasurementCategories(entities, RussianMeasurementLabels)
 
         assertEquals(2, categories.size)
         assertEquals(2, categories.first { it.title == "Температура · °C" }.entities.size)
@@ -82,4 +82,19 @@ class SensorWidgetFormattingTest {
         assertEquals(9, fittedTextSizeSp(configuredSp = 12, rowHeightDp = 12, minSp = 8))
         assertEquals(8, fittedTextSizeSp(configuredSp = 12, rowHeightDp = 5, minSp = 8))
     }
+}
+
+/** Русские подписи для проверки группировки без Android-ресурсов. */
+private object RussianMeasurementLabels : MeasurementLabels {
+    private val names = mapOf("temperature" to "Температура", "humidity" to "Влажность")
+
+    override fun deviceClassName(deviceClass: String): String? = names[deviceClass]
+
+    override fun withUnit(name: String, unit: String): String = "$name · $unit"
+
+    override fun sensorsWithUnit(unit: String): String = "Датчики · $unit"
+
+    override val binaryStateName: String = "Состояние"
+
+    override val withoutUnitName: String = "Без единицы измерения"
 }

@@ -1,5 +1,8 @@
 package ru.kalinnikov.homeassistantclient.widget
 
+import ru.kalinnikov.homeassistantclient.ui.i18n.localized
+import ru.kalinnikov.homeassistantclient.ui.i18n.userText
+import ru.kalinnikov.homeassistantclient.R
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -46,7 +49,7 @@ class SwitchToggleReceiver : BroadcastReceiver() {
             return
         }
 
-        val appContext = context.applicationContext
+        val appContext = context.applicationContext.localized()
         val pending = goAsync()
 
         scope.launch {
@@ -57,9 +60,9 @@ class SwitchToggleReceiver : BroadcastReceiver() {
                     SwitchWorkScheduler.refreshWidgetAfter(appContext, widgetId, AFTER_TAP_DELAY_MS)
                 }
             } catch (e: ConnectionException) {
-                showToast(appContext, e.message ?: "Не удалось переключить выключатель.")
+                showToast(appContext, e.userText(appContext, R.string.switch_toggle_failed))
             } catch (e: Exception) {
-                showToast(appContext, "Нет связи с Home Assistant.")
+                showToast(appContext, appContext.getString(R.string.switch_no_connection))
             } finally {
                 // Если команда не ушла, блокировку снимаем: пользователь может повторить сразу.
                 if (!sent) TapLock.release(widgetId, keyIndex)

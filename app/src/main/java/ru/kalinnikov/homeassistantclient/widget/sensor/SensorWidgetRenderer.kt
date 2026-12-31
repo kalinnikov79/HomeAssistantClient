@@ -1,5 +1,6 @@
 package ru.kalinnikov.homeassistantclient.widget.sensor
 
+import ru.kalinnikov.homeassistantclient.ui.i18n.localized
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -23,7 +24,7 @@ import java.util.Date
 object SensorWidgetRenderer {
 
     fun render(context: Context, manager: AppWidgetManager, widgetId: Int, errorStatus: String? = null) {
-        manager.updateAppWidget(widgetId, createViews(context, widgetId, errorStatus))
+        manager.updateAppWidget(widgetId, createViews(context.localized(), widgetId, errorStatus))
     }
 
     /**
@@ -35,7 +36,7 @@ object SensorWidgetRenderer {
             val views = RemoteViews(context.packageName, R.layout.widget_sensor_three)
             ROWS.forEach { views.setViewVisibility(it.groupId, View.GONE) }
             val details = error.message?.take(MAX_ERROR_DETAILS_LENGTH)?.takeIf { it.isNotBlank() }
-            val text = context.getString(
+            val text = context.localized().getString(
                 R.string.sensor_render_error,
                 listOfNotNull(error.javaClass.simpleName, details).joinToString(": "),
             )

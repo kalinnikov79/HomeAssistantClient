@@ -1,5 +1,6 @@
 package ru.kalinnikov.homeassistantclient.widget
 
+import ru.kalinnikov.homeassistantclient.ui.i18n.localized
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -44,7 +45,7 @@ object SwitchWidgetRenderer {
 
         if (config == null) {
             views.setImageViewResource(R.id.key0_switch, R.drawable.switch_off)
-            views.setTextViewText(R.id.key0_caption, context.getString(R.string.widget_not_configured))
+            views.setTextViewText(R.id.key0_caption, context.localized().getString(R.string.widget_not_configured))
         } else {
             config.keys.forEachIndexed { index, key ->
                 val on = store.cachedState(key.entityId) == "on"

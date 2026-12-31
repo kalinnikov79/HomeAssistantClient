@@ -1,8 +1,10 @@
 package ru.kalinnikov.homeassistantclient.widget.sensor
 
+import android.content.Context
+import ru.kalinnikov.homeassistantclient.ui.i18n.userText
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import ru.kalinnikov.homeassistantclient.ui.i18n.LocalizedActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -75,7 +77,7 @@ import kotlin.math.roundToInt
  * Окно истории одного датчика. Открывается нажатием на строку виджета.
  * Данные берутся из Home Assistant по текущему подключению (см. [ConnectionAccess]).
  */
-class SensorHistoryActivity : ComponentActivity() {
+class SensorHistoryActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_HomeAssistantClient_WidgetDialog)
         super.onCreate(savedInstanceState)
@@ -187,7 +189,7 @@ private fun SensorHistoryDialog(
             throw cancelled
         } catch (error: Exception) {
             history = emptyList()
-            errorMessage = error.message ?: "Не удалось загрузить историю Home Assistant"
+            errorMessage = error.userText(context, R.string.history_load_failed)
         } finally {
             isLoading = false
         }
@@ -217,7 +219,7 @@ private fun SensorHistoryDialog(
                 Text(title, color = Color(0xFFEAF2FA), fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(entityId, color = Color(0xFF9AA8B5), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            TextButton(onClick = onClose) { Text("Закрыть") }
+            TextButton(onClick = onClose) { Text(context.getString(R.string.action_close)) }
         }
         Spacer(Modifier.height(8.dp))
         Row(
@@ -235,27 +237,27 @@ private fun SensorHistoryDialog(
                         hasNextData = false
                         isAtLatestWindow = true
                     },
-                    label = { Text(period.title, fontSize = 11.sp, maxLines = 1) },
+                    label = { Text(context.getString(period.titleRes), fontSize = 11.sp, maxLines = 1) },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
         Spacer(Modifier.height(4.dp))
         val rangeStartMillis = endTimeMillis - selectedPeriod.durationMillis
-        val rangeFormatter = remember { DateTimeFormatter.ofPattern("dd.MM.yy", Locale.getDefault()) }
+        val rangeFormatter = remember { DateTimeFormatter.ofPattern("dd.MM.yy", appLocale(context)) }
         val zone = ZoneId.systemDefault()
         val rangeLabel = "${Instant.ofEpochMilli(rangeStartMillis).atZone(zone).format(rangeFormatter)} – " +
             Instant.ofEpochMilli(endTimeMillis).atZone(zone).format(rangeFormatter)
         val periodStatus = when {
-            isLoading -> "Загружаю историю…"
+            isLoading -> context.getString(R.string.history_loading)
             errorMessage != null -> errorMessage.orEmpty()
             chartData.points.isNotEmpty() -> when {
                 chartData.isNumeric && selectedPeriod == WeatherChartPeriod.YEAR ->
-                    "${chartData.points.size} точек · сглаженный тренд"
-                chartData.isNumeric -> "${chartData.points.size} записей · ${selectedPeriod.title.lowercase(Locale.ROOT)}"
-                else -> "История состояний · ${selectedPeriod.title.lowercase(Locale.ROOT)}"
+                    context.getString(R.string.history_points_trend, chartData.points.size)
+                chartData.isNumeric -> context.getString(R.string.history_records_period, chartData.points.size, context.getString(selectedPeriod.titleRes).lowercase(Locale.ROOT))
+                else -> context.getString(R.string.history_title_period, context.getString(selectedPeriod.titleRes).lowercase(Locale.ROOT))
             }
-            else -> "За этот период записей нет"
+            else -> context.getString(R.string.history_empty)
         }
         val canPageForward = !isAtLatestWindow && hasNextData && !isLoading
         Row(
@@ -326,7 +328,7 @@ private fun SensorHistoryDialog(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else if (!isLoading && errorMessage == null) {
-                Text("Home Assistant не вернул историю для этой сущности.", color = Color(0xFF9AA8B5))
+                Text(context.getString(R.string.history_no_data_entity), color = Color(0xFF9AA8B5))
             }
         }
     }
@@ -343,6 +345,7 @@ private fun HomeAssistantHistoryGraph(
     onSelectionChange: (HomeAssistantChartSelection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current
     // Reserve only enough room for the y-axis labels; let the plot use the remaining width.
     val leftInsetPx = with(density) { 38.dp.toPx() }
@@ -443,7 +446,7 @@ private fun HomeAssistantHistoryGraph(
                     )
                 } else {
                     val categoryIndex = data.categories.lastIndex - index
-                    val category = data.categories.getOrNull(categoryIndex).orEmpty().take(12)
+                    val category = context.chartCategoryLabel(data.categories.getOrNull(categoryIndex).orEmpty()).take(12)
                     drawContext.canvas.nativeCanvas.drawText(
                         category,
                         left - 6.dp.toPx(),
@@ -455,9 +458,9 @@ private fun HomeAssistantHistoryGraph(
 
             val zone = ZoneId.systemDefault()
             val xFormatter = when (period) {
-                WeatherChartPeriod.DAY -> DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-                WeatherChartPeriod.WEEK, WeatherChartPeriod.MONTH -> DateTimeFormatter.ofPattern("d.MM", Locale.getDefault())
-                WeatherChartPeriod.YEAR -> DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+                WeatherChartPeriod.DAY -> DateTimeFormatter.ofPattern("HH:mm", appLocale(context))
+                WeatherChartPeriod.WEEK, WeatherChartPeriod.MONTH -> DateTimeFormatter.ofPattern("d.MM", appLocale(context))
+                WeatherChartPeriod.YEAR -> DateTimeFormatter.ofPattern("MMM", appLocale(context))
             }
             repeat(5) { index ->
                 val fraction = index / 4.0
@@ -529,7 +532,7 @@ private fun HomeAssistantHistoryGraph(
             val extremaDateTimeFormatter = remember(period) {
                 DateTimeFormatter.ofPattern(
                     if (period == WeatherChartPeriod.DAY) "HH:mm" else "dd.MM",
-                    Locale.getDefault(),
+                    appLocale(context),
                 )
             }
             val minimumDateTime = Instant.ofEpochMilli(statistics.minimum.timestamp)
@@ -574,11 +577,11 @@ private fun HomeAssistantHistoryGraph(
         selection?.let { selected ->
             val timestamp = Instant.ofEpochMilli(selected.point.timestamp)
                 .atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.getDefault()))
+                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", appLocale(context)))
             val value = if (data.isNumeric) {
                 formatChartStatistic(selected.point.value, decimalPlaces, isTemperature)
             } else {
-                data.categories.getOrNull(selected.point.value.roundToInt()).orEmpty()
+                context.chartCategoryLabel(data.categories.getOrNull(selected.point.value.roundToInt()).orEmpty())
             }
             Column(
                 modifier = Modifier
@@ -650,3 +653,10 @@ private fun smoothLinePath(points: List<Offset>): Path = Path().apply {
         cubicTo(control1.x, control1.y, control2.x, control2.y, end.x, end.y)
     }
 }
+
+/** Подпись категории графика: служебное имя «прочие состояния» переводится. */
+private fun Context.chartCategoryLabel(name: String): String =
+    if (name == OTHER_STATE) getString(R.string.chart_other_states) else name
+
+/** Локаль выбранного в приложении языка (даты и подписи осей), а не системная. */
+private fun appLocale(context: Context): Locale = context.resources.configuration.locales[0]
