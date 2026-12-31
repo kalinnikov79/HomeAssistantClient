@@ -115,6 +115,17 @@ internal fun buildMeasurementCategories(
         }
         .sortedBy { it.title.lowercase(Locale.ROOT) }
 
+private fun EntityState.measurementCategoryKey(): String {
+    val deviceClass = deviceClass?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    val normalizedUnit = unit?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
+    return when {
+        deviceClass.isNotEmpty() -> "class:$deviceClass|unit:$normalizedUnit"
+        normalizedUnit.isNotEmpty() -> "unit:$normalizedUnit"
+        entityId.startsWith("binary_sensor.", ignoreCase = true) -> "domain:binary_sensor"
+        else -> "domain:sensor"
+    }
+}
+
 private fun EntityState.measurementCategoryTitle(labels: MeasurementLabels): String {
     val deviceClass = deviceClass?.trim()?.lowercase(Locale.ROOT).orEmpty()
     val normalizedUnit = unit?.trim().orEmpty()
