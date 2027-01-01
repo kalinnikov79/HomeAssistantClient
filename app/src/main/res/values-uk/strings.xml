@@ -327,4 +327,17 @@
     <string name="measure_no_unit">Без одиниці виміру</string>
     <string name="measure_sensors_unit">Датчики · %1$s</string>
     <string name="measure_with_unit">%1$s · %2$s</string>
+    <string name="sensor_alerts_section">Сповіщення</string>
+    <string name="sensor_alerts_hint">Позначте, коли надсилати сповіщення. За замовчуванням нічого не вибрано. Поки значення залишається за порогом, повторно не надсилаємо: спрацює знову, коли значення повернеться в допустимі межі.</string>
+    <string name="sensor_alert_any_change">При будь-якій зміні</string>
+    <string name="sensor_alert_below">Коли значення опускається нижче заданого</string>
+    <string name="sensor_alert_above">Коли значення перевищує заданий поріг</string>
+    <string name="sensor_alert_threshold">Поріг</string>
+    <string name="sensor_alert_threshold_error">Вкажіть число, інакше датчик не буде збережено.</string>
+    <string name="sensor_alert_threshold_unavailable">У цього датчика немає числового значення, тому пороги недоступні. Доступно лише «При будь-якій зміні».</string>
+    <string name="sensor_alerts_denied">Сповіщення для застосунку вимкнено в налаштуваннях телефону, тому датчики зараз не можуть їх надсилати.</string>
+    <string name="sensor_alert_channel">Сповіщення датчиків</string>
+    <string name="sensor_alert_text_any">Значення змінилося: %1$s</string>
+    <string name="sensor_alert_text_below">Опустилося нижче %1$s: зараз %2$s</string>
+    <string name="sensor_alert_text_above">Піднялося вище %1$s: зараз %2$s</string>
 </resources>

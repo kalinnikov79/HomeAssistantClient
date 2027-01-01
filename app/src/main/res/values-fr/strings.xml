@@ -327,4 +327,17 @@
     <string name="measure_no_unit">Sans unité</string>
     <string name="measure_sensors_unit">Capteurs · %1$s</string>
     <string name="measure_with_unit">%1$s · %2$s</string>
+    <string name="sensor_alerts_section">Notifications</string>
+    <string name="sensor_alerts_hint">Choisissez quand recevoir une notification. Rien n\'est sélectionné par défaut. Tant que la valeur reste au-delà du seuil, aucune répétition n\'est envoyée ; une notification arrive à nouveau quand la valeur revient dans les limites normales.</string>
+    <string name="sensor_alert_any_change">À chaque changement</string>
+    <string name="sensor_alert_below">Quand la valeur passe sous le seuil défini</string>
+    <string name="sensor_alert_above">Quand la valeur dépasse le seuil défini</string>
+    <string name="sensor_alert_threshold">Seuil</string>
+    <string name="sensor_alert_threshold_error">Saisissez un nombre, sinon le capteur ne sera pas enregistré.</string>
+    <string name="sensor_alert_threshold_unavailable">Ce capteur n\'a pas de valeur numérique, donc les seuils ne sont pas disponibles. Seul « À chaque changement » est possible.</string>
+    <string name="sensor_alerts_denied">Les notifications de l\'application sont désactivées dans les réglages du téléphone : les capteurs ne peuvent pas en envoyer pour l\'instant.</string>
+    <string name="sensor_alert_channel">Notifications des capteurs</string>
+    <string name="sensor_alert_text_any">Valeur modifiée : %1$s</string>
+    <string name="sensor_alert_text_below">Passée sous %1$s : maintenant %2$s</string>
+    <string name="sensor_alert_text_above">Dépassée %1$s : maintenant %2$s</string>
 </resources>

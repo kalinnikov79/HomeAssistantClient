@@ -12,6 +12,7 @@ data class SensorItem(
     val showUnit: Boolean = true,
     val labelTextColor: Int = SensorWidgetConfigStore.DEFAULT_LABEL_TEXT_COLOR,
     val valueTextColor: Int = SensorWidgetConfigStore.DEFAULT_VALUE_TEXT_COLOR,
+    val alerts: SensorAlerts = SensorAlerts(),
 )
 
 /** Настройки одного экземпляра виджета датчиков. */
@@ -51,6 +52,17 @@ class SensorWidgetConfigStore(context: Context) {
                 showUnit = prefs.getBoolean(slot(widgetId, "u$index"), true),
                 labelTextColor = prefs.getInt(slot(widgetId, "lc$index"), DEFAULT_LABEL_TEXT_COLOR),
                 valueTextColor = prefs.getInt(slot(widgetId, "vc$index"), DEFAULT_VALUE_TEXT_COLOR),
+                alerts = SensorAlerts(
+                    onAnyChange = prefs.getBoolean(slot(widgetId, "an$index"), false),
+                    below = ThresholdAlert(
+                        enabled = prefs.getBoolean(slot(widgetId, "bo$index"), false),
+                        limit = prefs.getString(slot(widgetId, "bl$index"), null)?.toDoubleOrNull(),
+                    ),
+                    above = ThresholdAlert(
+                        enabled = prefs.getBoolean(slot(widgetId, "ao$index"), false),
+                        limit = prefs.getString(slot(widgetId, "al$index"), null)?.toDoubleOrNull(),
+                    ),
+                ),
             )
         }
         return SensorWidgetConfig(
@@ -92,7 +104,46 @@ class SensorWidgetConfigStore(context: Context) {
                     .putBoolean(slot(id, "u$index"), sensor.showUnit)
                     .putInt(slot(id, "lc$index"), sensor.labelTextColor)
                     .putInt(slot(id, "vc$index"), sensor.valueTextColor)
+                    .putBoolean(slot(id, "an$index"), sensor.alerts.onAnyChange)
+                    .putBoolean(slot(id, "bo$index"), sensor.alerts.below.enabled)
+                    .putOrRemove(slot(id, "bl$index"), sensor.alerts.below.limit?.toString())
+                    .putBoolean(slot(id, "ao$index"), sensor.alerts.above.enabled)
+                    .putOrRemove(slot(id, "al$index"), sensor.alerts.above.limit?.toString())
             }
+        }
+        // Память уведомлений только для датчиков, которые остались в виджете.
+        val kept = config.sensors.map { it.entityId }
+        for (key in prefs.all.keys) {
+            if (key.startsWith("w$id.al.") && kept.none { key.startsWith("w$id.al.$it.") }) editor.remove(key)
+        }
+        editor.apply()
+    }
+
+    /** Что запомнено о датчике в этом виджете: последнее состояние и флаги порогов. */
+    internal fun alertMemory(widgetId: Int, entityId: String): AlertMemory? {
+        val lastState = prefs.getString(alertKey(widgetId, entityId, "s"), null)
+        val below = alertKey(widgetId, entityId, "b")
+        val above = alertKey(widgetId, entityId, "a")
+        if (lastState == null && !prefs.contains(below) && !prefs.contains(above)) return null
+        return AlertMemory(
+            lastState = lastState,
+            belowActive = if (prefs.contains(below)) prefs.getBoolean(below, false) else null,
+            aboveActive = if (prefs.contains(above)) prefs.getBoolean(above, false) else null,
+        )
+    }
+
+    internal fun setAlertMemory(widgetId: Int, entityId: String, memory: AlertMemory) {
+        val editor = prefs.edit()
+            .putOrRemove(alertKey(widgetId, entityId, "s"), memory.lastState)
+        if (memory.belowActive == null) {
+            editor.remove(alertKey(widgetId, entityId, "b"))
+        } else {
+            editor.putBoolean(alertKey(widgetId, entityId, "b"), memory.belowActive)
+        }
+        if (memory.aboveActive == null) {
+            editor.remove(alertKey(widgetId, entityId, "a"))
+        } else {
+            editor.putBoolean(alertKey(widgetId, entityId, "a"), memory.aboveActive)
         }
         editor.apply()
     }
@@ -106,6 +157,7 @@ class SensorWidgetConfigStore(context: Context) {
         val editor = prefs.edit().putStringSet(KEY_IDS, ids)
         for (field in listOf("count", "vs", "ls", "bg", "last")) editor.remove(slot(widgetId, field))
         for (index in 0 until MAX_SENSORS) removeSensorSlots(editor, widgetId, index)
+        for (key in prefs.all.keys) if (key.startsWith("w$widgetId.al.")) editor.remove(key)
         editor.apply()
     }
 
@@ -139,7 +191,9 @@ class SensorWidgetConfigStore(context: Context) {
     }
 
     private fun removeSensorSlots(editor: SharedPreferences.Editor, widgetId: Int, index: Int) {
-        for (field in listOf("e", "n", "d", "u", "lc", "vc")) editor.remove(slot(widgetId, "$field$index"))
+        for (field in listOf("e", "n", "d", "u", "lc", "vc", "an", "bo", "bl", "ao", "al")) {
+            editor.remove(slot(widgetId, "$field$index"))
+        }
     }
 
     private fun SharedPreferences.Editor.putOrRemove(key: String, value: String?): SharedPreferences.Editor =
@@ -148,6 +202,8 @@ class SensorWidgetConfigStore(context: Context) {
     private fun slot(widgetId: Int, name: String) = "w$widgetId.$name"
 
     private fun cacheKey(entityId: String, field: String) = "cache.$entityId.$field"
+
+    private fun alertKey(widgetId: Int, entityId: String, field: String) = "w$widgetId.al.$entityId.$field"
 
     companion object {
         const val MAX_SENSORS = 3

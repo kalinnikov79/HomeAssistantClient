@@ -4,6 +4,8 @@
     <!-- Приложение обращается к серверу Home Assistant по сети. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Уведомления о датчиках. На Android 13+ запрашивается при сохранении виджета с уведомлениями. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".HaApp"

@@ -327,4 +327,17 @@
     <string name="measure_no_unit">Өлшем бірлігі жоқ</string>
     <string name="measure_sensors_unit">Датчиктер · %1$s</string>
     <string name="measure_with_unit">%1$s · %2$s</string>
+    <string name="sensor_alerts_section">Хабарландырулар</string>
+    <string name="sensor_alerts_hint">Хабарландыру қашан келетінін белгілеңіз. Әдепкі бойынша ештеңе таңдалмаған. Мән шектен тыс тұрғанда қайталанбайды; мән қалыпты шекке оралғанда қайта хабарланады.</string>
+    <string name="sensor_alert_any_change">Кез келген өзгерісте</string>
+    <string name="sensor_alert_below">Мән белгіленген шектен төмен түскенде</string>
+    <string name="sensor_alert_above">Мән белгіленген шектен жоғары көтерілгенде</string>
+    <string name="sensor_alert_threshold">Шек</string>
+    <string name="sensor_alert_threshold_error">Сан енгізіңіз, әйтпесе датчик сақталмайды.</string>
+    <string name="sensor_alert_threshold_unavailable">Бұл датчиктің сандық мәні жоқ, сондықтан шектер қолжетімсіз. Тек «Кез келген өзгерісте» ғана болады.</string>
+    <string name="sensor_alerts_denied">Қолданба хабарламалары телефон баптауларында өшірілген, сондықтан датчиктер қазір хабарлай алмайды.</string>
+    <string name="sensor_alert_channel">Датчик хабарламалары</string>
+    <string name="sensor_alert_text_any">Мән өзгерді: %1$s</string>
+    <string name="sensor_alert_text_below">%1$s-дан төмен түсті: қазір %2$s</string>
+    <string name="sensor_alert_text_above">%1$s-дан жоғары көтерілді: қазір %2$s</string>
 </resources>

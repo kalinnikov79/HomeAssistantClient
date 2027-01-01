@@ -327,4 +327,17 @@
     <string name="measure_no_unit">Ohne Einheit</string>
     <string name="measure_sensors_unit">Sensoren · %1$s</string>
     <string name="measure_with_unit">%1$s · %2$s</string>
+    <string name="sensor_alerts_section">Benachrichtigungen</string>
+    <string name="sensor_alerts_hint">Wählen Sie, wann eine Benachrichtigung kommen soll. Standardmäßig ist nichts ausgewählt. Solange der Wert über oder unter der Grenze bleibt, gibt es keine Wiederholung; erneut benachrichtigt wird, wenn der Wert wieder im normalen Bereich ist.</string>
+    <string name="sensor_alert_any_change">Bei jeder Änderung</string>
+    <string name="sensor_alert_below">Wenn der Wert unter den eingestellten Grenzwert fällt</string>
+    <string name="sensor_alert_above">Wenn der Wert über den eingestellten Grenzwert steigt</string>
+    <string name="sensor_alert_threshold">Grenzwert</string>
+    <string name="sensor_alert_threshold_error">Geben Sie eine Zahl ein, sonst wird der Sensor nicht gespeichert.</string>
+    <string name="sensor_alert_threshold_unavailable">Dieser Sensor hat keinen Zahlenwert, daher sind Grenzwerte nicht verfügbar. Nur „Bei jeder Änderung“ ist möglich.</string>
+    <string name="sensor_alerts_denied">Benachrichtigungen für die App sind in den Telefoneinstellungen deaktiviert, daher können Sensoren sie derzeit nicht senden.</string>
+    <string name="sensor_alert_channel">Sensor-Benachrichtigungen</string>
+    <string name="sensor_alert_text_any">Wert geändert: %1$s</string>
+    <string name="sensor_alert_text_below">Unter %1$s gefallen: jetzt %2$s</string>
+    <string name="sensor_alert_text_above">Über %1$s gestiegen: jetzt %2$s</string>
 </resources>

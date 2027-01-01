@@ -6,7 +6,12 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import ru.kalinnikov.homeassistantclient.ui.i18n.LocalizedActivity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -42,6 +47,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +87,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.IntOffset
@@ -108,6 +115,11 @@ import kotlin.math.roundToInt
 class SensorWidgetConfigActivity : LocalizedActivity() {
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    // Запрос разрешения на уведомления. Окно закрывается после ответа, в любом случае.
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        finish()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -145,8 +157,18 @@ class SensorWidgetConfigActivity : LocalizedActivity() {
         // Принудительный запрос состояний сразу после создания или изменения виджета.
         SensorWidgetUpdater.refreshAsync(applicationContext, listOf(widgetId))
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
-        finish()
+        if (needsNotificationPermission(config)) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            finish()
+        }
     }
+
+    private fun needsNotificationPermission(config: SensorWidgetConfig): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            config.sensors.any { it.alerts.hasAny } &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
 }
 
 /** Загружает из Home Assistant датчики sensor.* и binary_sensor.*, отсортированные по названию. */
@@ -278,7 +300,7 @@ private fun SensorConfigScreen(
                 )
             } else {
                 BottomActions(
-                    canSave = draft.entityId.isNotBlank(),
+                    canSave = draft.entityId.isNotBlank() && draft.alerts.isValid,
                     saveText = context.getString(R.string.sensor_save_sensor),
                     cancelText = context.getString(R.string.sensor_cancel_edit),
                     onCancel = { editing = null },
@@ -331,7 +353,13 @@ private fun SensorConfigScreen(
                     draft
                 } else {
                     // У другого датчика старая подпись не нужна.
-                    draft.copy(entityId = entity.entityId, displayName = null)
+                    // Пороги старого датчика тоже: у нового они могут быть недоступны.
+                    val alerts = if (entity.supportsThresholds()) {
+                        draft.alerts
+                    } else {
+                        SensorAlerts(onAnyChange = draft.alerts.onAnyChange)
+                    }
+                    draft.copy(entityId = entity.entityId, displayName = null, alerts = alerts)
                 }
                 pickerOpen = false
             },
@@ -759,6 +787,14 @@ private fun SensorEditContent(
             onSelected = { onDraftChange(draft.copy(valueTextColor = it)) },
         )
 
+        SectionTitle(context.getString(R.string.sensor_alerts_section))
+        AlertsSection(
+            alerts = draft.alerts,
+            supportsThresholds = entity?.supportsThresholds() == true,
+            unit = entity?.unit,
+            onChange = { onDraftChange(draft.copy(alerts = it)) },
+        )
+
         if (onDelete != null) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
@@ -767,6 +803,125 @@ private fun SensorEditContent(
         }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/**
+ * Уведомления датчика. «При любом изменении» и пороги взаимоисключающие: выбор одного снимает другое.
+ * Пороги скрыты для датчиков без числового значения (binary_sensor и текстовые).
+ */
+@Composable
+private fun AlertsSection(
+    alerts: SensorAlerts,
+    supportsThresholds: Boolean,
+    unit: String?,
+    onChange: (SensorAlerts) -> Unit,
+) {
+    val context = LocalContext.current
+    val notificationsOff = alerts.hasAny && !SensorAlertNotifier.canNotify(context)
+    Text(
+        context.getString(R.string.sensor_alerts_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!supportsThresholds) {
+        Text(
+            context.getString(R.string.sensor_alert_threshold_unavailable),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+    AlertCheckRow(
+        text = context.getString(R.string.sensor_alert_any_change),
+        checked = alerts.onAnyChange,
+        onCheckedChange = { checked ->
+            onChange(
+                if (checked) {
+                    SensorAlerts(onAnyChange = true)
+                } else {
+                    alerts.copy(onAnyChange = false)
+                },
+            )
+        },
+    )
+    if (supportsThresholds) {
+        AlertCheckRow(
+            text = context.getString(R.string.sensor_alert_below),
+            checked = alerts.below.enabled,
+            onCheckedChange = { checked ->
+                onChange(alerts.copy(onAnyChange = false, below = alerts.below.copy(enabled = checked)))
+            },
+        )
+        if (alerts.below.enabled) {
+            ThresholdField(limit = alerts.below.limit, unit = unit) { limit ->
+                onChange(alerts.copy(onAnyChange = false, below = alerts.below.copy(limit = limit)))
+            }
+        }
+        AlertCheckRow(
+            text = context.getString(R.string.sensor_alert_above),
+            checked = alerts.above.enabled,
+            onCheckedChange = { checked ->
+                onChange(alerts.copy(onAnyChange = false, above = alerts.above.copy(enabled = checked)))
+            },
+        )
+        if (alerts.above.enabled) {
+            ThresholdField(limit = alerts.above.limit, unit = unit) { limit ->
+                onChange(alerts.copy(onAnyChange = false, above = alerts.above.copy(limit = limit)))
+            }
+        }
+    }
+    if (alerts.hasAny && !alerts.isValid) {
+        Text(
+            context.getString(R.string.sensor_alert_threshold_error),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+    if (notificationsOff) {
+        Text(
+            context.getString(R.string.sensor_alerts_denied),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun AlertCheckRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Поле порога. Текст хранится отдельно, чтобы «21,5» и «21.» не сбрасывались при наборе. */
+@Composable
+private fun ThresholdField(limit: Double?, unit: String?, onLimitChange: (Double?) -> Unit) {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf(limit?.toPlainText().orEmpty()) }
+    val suffixText = unit?.takeIf { it.isNotBlank() }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { input ->
+            text = input
+            onLimitChange(parseThreshold(input))
+        },
+        modifier = Modifier.fillMaxWidth().padding(start = 40.dp, top = 4.dp),
+        singleLine = true,
+        isError = parseThreshold(text) == null,
+        label = { Text(context.getString(R.string.sensor_alert_threshold)) },
+        suffix = if (suffixText == null) null else ({ Text(suffixText) }),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

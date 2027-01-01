@@ -12,6 +12,7 @@ import ru.kalinnikov.homeassistantclient.R
 import ru.kalinnikov.homeassistantclient.data.settings.ConnectionAccess
 import ru.kalinnikov.homeassistantclient.data.settings.ConnectionSettingsRepository
 import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HomeAssistantApiClient
+import ru.kalinnikov.homeassistantclient.data.source.homeassistant.EntityState
 import ru.kalinnikov.homeassistantclient.data.source.homeassistant.HttpUrlConnectionTransport
 
 /**
@@ -35,6 +36,50 @@ object SensorWidgetUpdater {
             } finally {
                 onDone()
             }
+        }
+    }
+
+    /**
+     * Сравнивает новые состояния с прошлыми и шлёт уведомления о переходах.
+     * Ошибка одного датчика не должна мешать остальным и отрисовке виджетов.
+     */
+    private fun checkAlerts(
+        context: Context,
+        store: SensorWidgetConfigStore,
+        configs: List<SensorWidgetConfig>,
+        byId: Map<String, EntityState>,
+    ) {
+        for (config in configs) {
+            for (sensor in config.sensors) {
+                try {
+                    checkSensorAlerts(context, store, config.widgetId, sensor, byId[sensor.entityId] ?: continue)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Не удалось проверить уведомления датчика ${sensor.entityId}", e)
+                }
+            }
+        }
+    }
+
+    private fun checkSensorAlerts(
+        context: Context,
+        store: SensorWidgetConfigStore,
+        widgetId: Int,
+        sensor: SensorItem,
+        entity: EntityState,
+    ) {
+        val memory = store.alertMemory(widgetId, sensor.entityId)
+        if (!sensor.alerts.hasAny) {
+            // Без уведомлений память не нужна. Очищаем, чтобы после включения первое значение снова было молчаливым.
+            if (memory != null) store.setAlertMemory(widgetId, sensor.entityId, AlertMemory())
+            return
+        }
+        val (events, next) = evaluateAlerts(sensor.alerts, memory, entity.state)
+        store.setAlertMemory(widgetId, sensor.entityId, next)
+        if (events.isEmpty()) return
+        val title = sensor.shownName(entity)
+        val value = sensor.formatValue(entity)
+        events.forEach { event ->
+            SensorAlertNotifier.send(context, widgetId, sensor.entityId, title, event, value)
         }
     }
 
@@ -63,6 +108,7 @@ object SensorWidgetUpdater {
                 .distinct()
                 .forEach { entityId -> store.setCachedEntity(entityId, byId[entityId]) }
             configs.forEach { store.setLastUpdated(it.widgetId, now) }
+            checkAlerts(context, store, configs, byId)
         }
 
         // Каждый виджет отрисовывается отдельно: сбой одного не должен блокировать остальные.
