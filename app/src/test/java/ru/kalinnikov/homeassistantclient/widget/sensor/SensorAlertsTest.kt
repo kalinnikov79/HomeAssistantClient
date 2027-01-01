@@ -9,6 +9,7 @@ import ru.kalinnikov.homeassistantclient.data.source.homeassistant.EntityState
 
 class SensorAlertsTest {
 
+    private val none: List<AlertKind> = emptyList()
     private val anyChange = SensorAlerts(onAnyChange = true)
     private val below25 = SensorAlerts(below = ThresholdAlert(enabled = true, limit = 25.0))
     private val above25 = SensorAlerts(above = ThresholdAlert(enabled = true, limit = 25.0))
@@ -26,7 +27,7 @@ class SensorAlertsTest {
     @Test
     fun nothingIsEnabledByDefault() {
         assertFalse(SensorAlerts().hasAny)
-        assertEquals(listOf(emptyList<AlertKind>(), emptyList()), run(SensorAlerts(), "1", "2"))
+        assertEquals(listOf(emptyList<AlertKind>(), none), run(SensorAlerts(), "1", "2"))
     }
 
     @Test
@@ -38,13 +39,13 @@ class SensorAlertsTest {
     @Test
     fun anyChangeFiresOnlyWhenValueChanges() {
         val steps = run(anyChange, "on", "on", "off", "off", "on")
-        assertEquals(listOf(listOf(), listOf(), listOf(AlertKind.ANY_CHANGE), listOf(), listOf(AlertKind.ANY_CHANGE)), steps)
+        assertEquals(listOf(none, none, listOf(AlertKind.ANY_CHANGE), none, listOf(AlertKind.ANY_CHANGE)), steps)
     }
 
     @Test
     fun unavailableStateDoesNotCountAsChange() {
         val steps = run(anyChange, "21", "unavailable", "21", "22")
-        assertEquals(listOf(listOf(), listOf(), listOf(), listOf(AlertKind.ANY_CHANGE)), steps)
+        assertEquals(listOf(none, none, none, listOf(AlertKind.ANY_CHANGE)), steps)
     }
 
     @Test
@@ -52,7 +53,7 @@ class SensorAlertsTest {
         // 30 → 20 (пересечение) → 18 (ещё ниже, без повтора) → 26 (норма) → 24 (снова пересечение)
         val steps = run(below25, "30", "20", "18", "26", "24")
         assertEquals(
-            listOf(listOf(), listOf(AlertKind.BELOW), listOf(), listOf(), listOf(AlertKind.BELOW)),
+            listOf(none, listOf(AlertKind.BELOW), none, none, listOf(AlertKind.BELOW)),
             steps,
         )
     }
@@ -61,7 +62,7 @@ class SensorAlertsTest {
     fun aboveFiresOnceWhenCrossingAndAgainAfterReturning() {
         val steps = run(above25, "10", "30", "40", "20", "31")
         assertEquals(
-            listOf(listOf(), listOf(AlertKind.ABOVE), listOf(), listOf(), listOf(AlertKind.ABOVE)),
+            listOf(none, listOf(AlertKind.ABOVE), none, none, listOf(AlertKind.ABOVE)),
             steps,
         )
     }
@@ -76,7 +77,7 @@ class SensorAlertsTest {
 
     @Test
     fun thresholdsIgnoreNonNumericStates() {
-        assertEquals(listOf(listOf(), listOf(), listOf()), run(below25, "eco", "heating", "eco"))
+        assertEquals(listOf(none, none, none), run(below25, "eco", "heating", "eco"))
     }
 
     @Test
